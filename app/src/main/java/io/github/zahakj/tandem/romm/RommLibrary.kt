@@ -147,11 +147,7 @@ class RommLibraryClient(
     }
 
     private fun root(): String {
-        if (!config.enabled) throw RommBrowseFailure(RommProblem.Disabled)
-        if (!RommAddress.validToken(config.token)) throw RommBrowseFailure(RommProblem.Configuration)
-        return try { RommAddress.normalize(config.server) } catch (_: IllegalArgumentException) {
-            throw RommBrowseFailure(RommProblem.Configuration)
-        }
+        return RommNetworkPolicy.server(config)
     }
 
     private fun get(path: String): String {
@@ -210,7 +206,7 @@ object RommArtworkAddress {
             val file = path.removePrefix(prefix)
             require(Regex("(?:small|big)\\.(?:png|jpg|jpeg|webp|avif)", RegexOption.IGNORE_CASE).matches(file))
             // The resource exists without its cache-busting query; ignore untrusted query values entirely.
-            "https://${base.rawAuthority}${base.rawPath.trimEnd('/')}$path"
+            "${base.scheme}://${base.rawAuthority}${base.rawPath.trimEnd('/')}$path"
         }.getOrNull()
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- RoMM servers are user-configured, so a static domain allowlist cannot represent them.
+         RommNetworkPolicy enforces explicit, server-bound HTTP approval on every RoMM request.
+         All other app transports enforce HTTPS in code. Platform TLS trust remains unchanged. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

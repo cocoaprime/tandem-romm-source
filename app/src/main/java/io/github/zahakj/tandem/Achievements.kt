@@ -11,8 +11,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -118,16 +116,15 @@ object RetroAchievements {
             if (NetGate.closed) return@withContext null
             val query = (params + mapOf("y" to key)).entries.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
             runCatching {
-                val conn = URL("$API$endpoint?$query").openConnection() as HttpURLConnection
-                conn.connectTimeout = 10_000
-                conn.readTimeout = 20_000
-                conn.setRequestProperty("User-Agent", "Tandem/${BuildConfigLite.VERSION} (Android game frontend)")
+                val conn = HttpsOnly.request("$API$endpoint?$query",
+                    mapOf("User-Agent" to "Tandem/${BuildConfigLite.VERSION} (Android game frontend)"),
+                    connectTimeout = 10_000, readTimeout = 20_000)
                 try {
                     if (conn.responseCode !in 200..299) null else conn.inputStream.bufferedReader().use { it.readText() }
                 } finally {
                     conn.disconnect()
                 }
-            }.onFailure { Log.w(TAG, "RetroAchievements $endpoint failed: ${it.message}") }.getOrNull()
+            }.onFailure { Log.w(TAG, "RetroAchievements request failed") }.getOrNull()
         }
 
     private fun media(path: String): String = if (path.startsWith("http")) path else MEDIA + path

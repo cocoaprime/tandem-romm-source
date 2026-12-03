@@ -78,6 +78,17 @@ class UpdatesTest {
         assertNull(Releases.latest("[$preview,$stable]", "0.9.0"))
     }
 
+    @Test fun httpSupportReleaseUpdatesPreviewAndStableInstallations() {
+        val stable = release("romm-0.9.1", apk = "Tandem-RoMM.apk")
+        for (installed in listOf("0.8.0", "0.9.0-preview.1", "0.9.0")) {
+            val next = Releases.latest("[$stable]", installed)!!
+            assertEquals("0.9.1", next.version)
+            assertEquals("Tandem-RoMM.apk", next.apkName)
+            assertEquals(hash, Releases.sumFor("$hash  Tandem-RoMM.apk", next.apkName))
+        }
+        assertNull(Releases.latest("[$stable]", "0.9.1"))
+    }
+
     @Test fun selectsNewestPreviewByVersionFromTheReleaseList() {
         val first = release("romm-0.6.0-preview.9", pre = true, apk = "Tandem-RoMM_Preview.apk")
         val second = release("romm-0.6.0-preview.10", pre = true, apk = "Tandem-RoMM_Preview.apk")

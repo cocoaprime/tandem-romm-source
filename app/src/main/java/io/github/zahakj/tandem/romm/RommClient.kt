@@ -16,34 +16,55 @@ import javax.net.ssl.SSLException
 
 /** Device-only configuration. Never include credentials in diagnostics or user-facing errors. */
 @Serializable
-data class RommConfig(val server: String = "", val token: String = "", val enabled: Boolean = false) {
+data class RommConfig(
+    val server: String = "", val token: String = "", val enabled: Boolean = false,
+    val approvedHttpServer: String = "",
+) {
     val configured: Boolean get() = server.isNotEmpty() && token.isNotEmpty()
+    // Binding the complete normalized root also invalidates approval when a proxy subpath changes.
+    val allowHttpConnections: Boolean get() = approvedHttpServer == server && server.startsWith("http://")
+
+    fun withServer(address: String): RommConfig {
+        val normalized = RommAddress.normalizeInput(address)
+        return if (normalized == server) this else RommConfig(server = normalized)
+    }
+
+    fun withHttpApproval(allow: Boolean): RommConfig {
+        require(!allow || RommAddress.normalize(server).startsWith("http://")) { "Enter an HTTP server URL first" }
+        return copy(approvedHttpServer = if (allow) server else "")
+    }
     override fun toString() = "RommConfig(redacted, enabled=$enabled)"
 }
 
 object RommAddress {
-    /** Settings convenience only. Stored addresses and network callers still require [normalize]'s explicit HTTPS URL. */
-    fun normalizeInput(text: String): String {
+    /** Scheme-less input needs an explicit protocol choice; parsing never grants HTTP approval. */
+    fun needsScheme(text: String): Boolean {
         val input = text.trim()
         val hasScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(input)
-        // A hostname followed by a numeric port also looks like a URI scheme. Keep that input usable.
         val hostWithPort = Regex("^[A-Za-z0-9.-]+:[0-9]+(?:/.*)?$").matches(input)
         val explicitHttp = input.startsWith("http:", true) || input.startsWith("https:", true)
-        val address = if (!hasScheme || hostWithPort && !explicitHttp) "https://$input" else input
-        return normalize(address)
+        return !hasScheme || hostWithPort && !explicitHttp
+    }
+
+    fun normalizeInput(text: String, chosenScheme: String? = null): String {
+        val input = text.trim()
+        if (!needsScheme(input)) return normalize(input)
+        require(chosenScheme == "http" || chosenScheme == "https") { "Choose HTTP or HTTPS for this server" }
+        return normalize("$chosenScheme://$input")
     }
 
     /** A website root, optionally under a reverse-proxy subpath; never credentials, query parameters or an API URL. */
     fun normalize(text: String): String {
         require(text.length <= 2048) { "Server URL is too long" }
-        val uri = try { URI(text.trim()) } catch (_: Exception) { throw IllegalArgumentException("Enter a valid HTTPS server URL") }
-        require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.rawAuthority != null) { "Use an HTTPS server URL" }
+        val uri = try { URI(text.trim()) } catch (_: Exception) { throw IllegalArgumentException("Enter a valid HTTP or HTTPS server URL") }
+        require((uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) && !uri.host.isNullOrBlank() && uri.rawAuthority != null) { "Use an HTTP or HTTPS server URL" }
         require(uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null) { "The URL must not contain credentials, a query or a fragment" }
         require(uri.port == -1 || uri.port in 1..65535) { "Enter a valid server port" }
         val path = uri.rawPath.orEmpty().trimEnd('/')
         require(!path.contains('%') && !path.contains('\\') && path.split('/').none { it == "." || it == ".." }) { "Use a plain server root path" }
         require(!path.endsWith("/api") && !path.endsWith("/openapi.json")) { "Enter the website URL, without /api or /openapi.json" }
-        return "https://${uri.rawAuthority}$path"
+        require(!uri.rawAuthority.endsWith(':')) { "Enter a valid server port" }
+        return "${uri.scheme.lowercase()}://${uri.rawAuthority}$path"
     }
 
     fun validToken(token: String): Boolean = token.length in 1..4096 && token.all { it.code in 33..126 }
@@ -58,7 +79,7 @@ fun interface RommTransport {
 }
 
 class RommHttpTransport(
-    private val checkNetwork: () -> Unit,
+    private val policy: RommNetworkPolicy,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : RommTransport {
     override fun get(url: String, bearer: String?): RommResponse {
@@ -69,9 +90,8 @@ class RommHttpTransport(
     /** Also used for bounded cover reads. Callers must validate returned resource paths before requesting them. */
     fun bytes(url: String, bearer: String?, maxBytes: Int, accept: String = "image/*"): RommBinaryResponse {
         require(maxBytes in 1..MAX_BYTES)
-        checkNetwork()
-        val target = URL(url)
-        require(target.protocol == "https") { "HTTPS required" }
+        val target = policy.target(url)
+        policy.checkToken(bearer)
         val connection = open(target)
         try {
             connection.instanceFollowRedirects = false
@@ -84,17 +104,19 @@ class RommHttpTransport(
                 require(RommAddress.validToken(bearer)) { "Invalid API token" }
                 connection.setRequestProperty("Authorization", "Bearer $bearer")
             }
-            checkNetwork()
+            policy.check()
             val status = connection.responseCode
+            policy.check()
             // Do not retain server error bodies: a proxy can echo credentials or private addresses.
             if (status != 200) return RommBinaryResponse(status, byteArrayOf())
             val out = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(8192)
                 while (true) {
-                    checkNetwork()
+                    policy.check()
                     if (Thread.currentThread().isInterrupted) throw InterruptedException()
                     val count = input.read(buffer)
+                    policy.check()
                     if (count < 0) break
                     if (out.size() + count > maxBytes) throw IOException("Response too large")
                     out.write(buffer, 0, count)
@@ -111,12 +133,14 @@ class RommHttpTransport(
 
 enum class RommProblem(val message: String) {
     Disabled("RoMM is disabled"),
-    Configuration("Set an HTTPS server URL and API token first"),
+    Configuration("Set a valid RoMM server URL and API token first"),
+    HttpDisabled("HTTP is not approved for this server. Enable Allow HTTP connections in RoMM settings"),
+    Origin("RoMM blocked a request outside the configured server"),
     PrivateMode("Private mode is on; Tandem stays offline"),
     Authentication("Token rejected. Check that it is valid and has not expired"),
     Permission("Access denied. The token needs platforms.read permission"),
     LibraryPermission("Access denied. Browsing needs platforms.read and roms.read token permissions"),
-    Redirect("Server redirected the request. Enter its final HTTPS website URL"),
+    Redirect("Server redirected the request. Enter its final website URL; redirects are blocked"),
     Unsupported("This integration supports RoMM 5.4.1. Check the server version"),
     Contract("The server did not return the expected RoMM API. Check the website URL and proxy"),
     Timeout("Connection timed out. Check the network or Tailscale connection and try again"),
@@ -136,8 +160,7 @@ class RommClient(private val transport: RommTransport, private val checkNetwork:
 
     fun test(config: RommConfig): RommResult {
         if (!config.enabled) return RommResult.Failed(RommProblem.Disabled)
-        val server = try { RommAddress.normalize(config.server) } catch (_: Exception) { return RommResult.Failed(RommProblem.Configuration) }
-        if (!RommAddress.validToken(config.token)) return RommResult.Failed(RommProblem.Configuration)
+        val server = try { RommNetworkPolicy.server(config) } catch (e: RommBrowseFailure) { return RommResult.Failed(e.problem) }
         return try {
             checkNetwork()
             // FastAPI publishes the running version and paths here. Never send a token before validating them.
@@ -162,6 +185,8 @@ class RommClient(private val transport: RommTransport, private val checkNetwork:
             throw e
         } catch (_: PrivateOffline) {
             failed(RommProblem.PrivateMode)
+        } catch (e: RommBrowseFailure) {
+            failed(e.problem)
         } catch (e: ProbeFailure) {
             failed(e.problem)
         } catch (_: SocketTimeoutException) {

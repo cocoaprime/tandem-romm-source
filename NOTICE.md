@@ -12,6 +12,10 @@ upstream work.
 
 ## Dated changes in this fork
 
+- **3 December 2026:** added opt-in HTTP RoMM connectivity for trusted LAN and encrypted
+  VPN routes including Tailscale and Twingate. Added explicit protocol selection, server-bound
+  approval, transfer revocation, HTTPS enforcement for unrelated services and notification fixes.
+
 - **26 November 2026:** incorporated upstream Tandem 0.9.0 changes through
   `3330eb0f12d39f240b9a12d566678c522d460d5e`. Preserved RoMM and fork-only updates,
   adapted settings and multi-disc handling, and added RoMM bug-report redaction.

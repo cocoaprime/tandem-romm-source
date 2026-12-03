@@ -253,7 +253,7 @@ object SettingsPlan {
             Group("Discord", R.string.settings_group_discord, p("Discord", "Discord status", "Disconnect Discord")),
         ),
         "library/droiddeck" to listOf(Group("DroidDeck", R.string.settings_sub_droiddeck, p("DroidDeck", "DroidDeck library", "Show DroidDeck games"))),
-        "library/romm" to listOf(Group("RoMM", R.string.romm_name, p("RoMM", "RoMM server URL", "RoMM API token", "Enable RoMM", "Test RoMM connection", "Hide empty RoMM platforms", "Browse RoMM library", "Forget RoMM"))),
+        "library/romm" to listOf(Group("RoMM", R.string.romm_name, p("RoMM", "RoMM server URL", "Allow HTTP connections", "RoMM API token", "Enable RoMM", "Test RoMM connection", "Hide empty RoMM platforms", "Browse RoMM library", "Forget RoMM"))),
         "library/sort" to listOf(Group("Sorting & discs", R.string.settings_sub_sort, p("Library", "Sort games by", "Favorites first", "Ignore The and A", "Make playlists"))),
         "library/gamenative" to listOf(Group("GameNative", R.string.settings_sub_gamenative, p("GameNative", "GameNative library", "Show GameNative games"))),
         "play/perf" to listOf(

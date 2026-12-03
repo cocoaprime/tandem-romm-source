@@ -98,7 +98,7 @@ object LaunchBoxDb {
         val root = dir ?: throw IOException("not ready")
         val keep = platforms + info?.platforms.orEmpty()
         val tmp = File(root.parentFile, "launchbox.part").apply { deleteRecursively(); mkdirs() }
-        val c = URL(URL).openConnection() as HttpURLConnection
+        var connection: HttpURLConnection? = null
         progress = 0f
         // Reading half a gigabyte of XML takes a core for a minute or more: do it below the screens' threads,
         // whoever called (Settings uses Dispatchers.IO).
@@ -106,9 +106,9 @@ object LaunchBoxDb {
         val priority = android.os.Process.getThreadPriority(tid)
         android.os.Process.setThreadPriority(maxOf(priority, android.os.Process.THREAD_PRIORITY_BACKGROUND))
         try {
-            c.connectTimeout = 15_000
-            c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", Net.AGENT)
+            val c = io.github.zahakj.tandem.HttpsOnly.request(URL, mapOf("User-Agent" to Net.AGENT),
+                connectTimeout = 15_000, readTimeout = 30_000)
+            connection = c
             if (c.responseCode !in 200..299) throw HttpError(c.responseCode, "")
             val total = c.contentLengthLong.takeIf { it > 0 } ?: (APPROX_MB * 1_048_576L)
             val counted = Counting(c.inputStream)
@@ -148,7 +148,7 @@ object LaunchBoxDb {
         } finally {
             runCatching { android.os.Process.setThreadPriority(tid, priority) }
             progress = null
-            c.disconnect()
+            connection?.disconnect()
             tmp.deleteRecursively()
         }
     } }

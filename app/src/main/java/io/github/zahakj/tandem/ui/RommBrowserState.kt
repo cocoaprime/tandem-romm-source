@@ -72,7 +72,10 @@ internal object RommBrowser {
         (ready() && Nav.route == Route.Tool("romm") && config == RommSettingsState.config &&
             platform == selection.platform && page?.items?.contains(selection.game) == true)
 
-    private fun api(): RommLibraryClient = client ?: RommLibraryClient(config, RommHttpTransport(NetGate::check), NetGate::check).also { client = it }
+    private fun api(): RommLibraryClient = client ?: run {
+        val policy = RommSettingsState.networkPolicy(config)
+        RommLibraryClient(config, RommHttpTransport(policy), policy::check).also { client = it }
+    }
 
     fun cancel() { serial++; request?.cancel(); request = null; busy = false }
 
@@ -158,7 +161,7 @@ internal object RommBrowser {
             if (!allowed() || revision != generation) return@withPermit null
             try {
                 val response = runInterruptible(Dispatchers.IO) {
-                    RommHttpTransport(NetGate::check).bytes(url, snapshot.token, RommArtworkAddress.MAX_BYTES)
+                    RommHttpTransport(RommSettingsState.networkPolicy(snapshot)).bytes(url, snapshot.token, RommArtworkAddress.MAX_BYTES)
                 }
                 if (response.status == 200 && allowed() && revision == generation) {
                     response.bytes.also { artwork.put(key, it) }

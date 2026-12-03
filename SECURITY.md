@@ -13,6 +13,25 @@ If private vulnerability reporting is enabled, use **Security ? Report a vulnera
 
 A useful report says what you did, what happened, and how to reproduce it. For RoMM issues, redact tokens, private server addresses and game paths from logs before attaching them.
 
+## RoMM transport policy
+
+RoMM preserves explicit protocols and asks the user to choose HTTP or HTTPS when omitted. Explicit HTTP requires a warning confirmation in **Allow HTTP connections**,
+disabled by default. HTTP exposes API credentials, library information and downloads unless the network
+itself provides protection; use only trusted networks or appropriately encrypted private connections.
+Approval is bound to the complete configured server root, including scheme, host, port and proxy path,
+and is encrypted with the existing device-only configuration. Server changes clear credentials and approval.
+
+Android must permit cleartext for dynamically configured servers. `RommNetworkPolicy` enforces approval,
+current-session validity and same-origin/path confinement before all RoMM requests and during reads.
+Revocation cancels active/queued transfers and prevents old sessions from resuming after reapproval.
+RoMM rejects every redirect and never downgrades HTTPS. Normal TLS certificate and hostname verification,
+private-mode gates, safe errors, download size/hash checks and staged publication remain in force.
+
+Non-RoMM networking uses `HttpsOnly`, including shared scraping, RetroAchievements, LaunchBox, gallery
+downloads and Coil URL requests. Redirect destinations must remain HTTPS; cross-origin redirects strip
+custom credentials. The updater retains its separate HTTPS/host allowlist and redirect validation.
+New network entry points must enforce these policies rather than relying on Android's cleartext default.
+
 ## What is in scope
 
 Tandem is an Android app with broad file access, so these matter most:

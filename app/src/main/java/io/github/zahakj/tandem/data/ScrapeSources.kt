@@ -12,8 +12,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.file.FileAlreadyExistsException
@@ -39,19 +37,8 @@ object Net {
     fun bytes(url: String, headers: Map<String, String> = emptyMap(), maxBytes: Int = 16 shl 20, post: ByteArray? = null): ByteArray {
         // Private mode: nothing leaves the device (Offline.kt).
         io.github.zahakj.tandem.NetGate.check()
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = io.github.zahakj.tandem.HttpsOnly.request(url, headers + ("User-Agent" to AGENT), post)
         try {
-            c.connectTimeout = 12_000
-            c.readTimeout = 25_000
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", AGENT)
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (post != null) {
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.setFixedLengthStreamingMode(post.size)
-                c.outputStream.use { it.write(post) }
-            }
             val code = c.responseCode
             if (code !in 200..299) {
                 val body = runCatching { c.errorStream?.bufferedReader()?.use { it.readText().take(300) } }.getOrNull().orEmpty()

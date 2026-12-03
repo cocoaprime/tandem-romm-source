@@ -47,6 +47,7 @@ internal class RommFolderDownloader(private val transport: RommStreamTransport, 
         destination: RommDestination, control: RommTransferControl, validateDestination: () -> Unit,
         phase: (RommTransferPhase) -> Unit = {}, progress: (Long, Long) -> Unit = { _, _ -> },
     ): RommDownloaded {
+        RommNetworkPolicy.server(config)
         control.check()
         validateDestination()
         val folder = destination.folder.canonicalFile

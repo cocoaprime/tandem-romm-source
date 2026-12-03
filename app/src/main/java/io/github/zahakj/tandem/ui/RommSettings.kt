@@ -13,6 +13,7 @@ import io.github.zahakj.tandem.romm.RommAddress
 import io.github.zahakj.tandem.romm.RommClient
 import io.github.zahakj.tandem.romm.RommConfig
 import io.github.zahakj.tandem.romm.RommHttpTransport
+import io.github.zahakj.tandem.romm.RommNetworkAccess
 import io.github.zahakj.tandem.romm.RommResult
 import io.github.zahakj.tandem.romm.RommVault
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,13 @@ internal object RommSettingsState {
     private var initialized = false
     private var storageFailed = false
     private var testJob: Job? = null
+    private val access = RommNetworkAccess()
+    fun networkPolicy(snapshot: RommConfig) = access.policy(snapshot, NetGate::check)
+
+    private fun revokeNetwork() {
+        access.revoke()
+        RommDownloads.cancelAll("RoMM settings changed; retry the download after configuring")
+    }
     var config by mutableStateOf(RommConfig())
         private set
     var busy by mutableStateOf(false)
@@ -51,6 +59,7 @@ internal object RommSettingsState {
                     vault = RommVault(context)
                     vault.load()
                 }
+                access.update(config)
                 status = disconnected()
             } catch (_: Exception) {
                 storageFailed = true
@@ -69,21 +78,24 @@ internal object RommSettingsState {
 
     fun save(next: RommConfig) {
         if (!available()) return
+        revokeNetwork()
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { vault.save(next) }
                 config = next
+                access.update(next)
                 manualResult = false
                 status = disconnected()
             } catch (_: Exception) {
-                status = "Could not verify secure configuration was saved. Try again or use Forget RoMM"
+                status = "Secure configuration could not be saved. RoMM stays offline until saved again"
             } finally { busy = false }
         }
     }
 
     fun forget() {
         if (busy) { Toasts.show("Wait for RoMM to finish, or cancel the connection test"); return }
+        revokeNetwork()
         busy = true
         scope.launch {
             try {
@@ -107,7 +119,8 @@ internal object RommSettingsState {
         testJob = scope.launch {
             try {
                 val result = runInterruptible(Dispatchers.IO) {
-                    RommClient(RommHttpTransport(NetGate::check), NetGate::check).test(snapshot)
+                    val policy = networkPolicy(snapshot)
+                    RommClient(RommHttpTransport(policy), policy::check).test(snapshot)
                 }
                 status = when (result) {
                     is RommResult.Connected -> "Connected · RoMM 5.4.1 · ${result.platforms} platforms"
@@ -142,16 +155,45 @@ fun rommSettings(): SettingSection {
         listOf(
             SettingRow(
                 "RoMM server URL", config.server.ifEmpty { "Not set" }, Palette.Sky, Glyph.Key,
-                "Enter the website address without /api. HTTPS is added automatically if omitted. Include a port or reverse-proxy subpath if used. Tailscale connections also need HTTPS with a valid certificate. Changing servers removes the saved token and disables RoMM.",
-                keywords = "romm address https tailscale host server",
+                "Enter the IP / Web address without '/api'. Ports and reverse-proxy subpaths are supported. HTTPS requires a valid certificate. Changing servers removes the token and HTTP approval, disabling RoMM until new server details are added.\n\n" +
+                    "By default, HTTP connections are disabled. You must first input your HTTP address and then enable \"Allow HTTP connections\" below.",
+                helpEmphasis = "By default, HTTP connections are disabled. You must first input your HTTP address and then enable \"Allow HTTP connections\" below.",
+                keywords = "romm address http https tailscale twingate host server",
             ) {
                 if (!RommSettingsState.available()) return@SettingRow
-                TextEntry.ask("RoMM server URL", config.server.ifEmpty { "https://" }) { entered ->
-                    val address = try { RommAddress.normalizeInput(entered) } catch (_: IllegalArgumentException) {
-                        Toasts.show("Enter a valid HTTPS website URL without credentials, query, fragment or /api")
-                        return@ask
+                TextEntry.ask("RoMM server URL", config.server) { entered ->
+                    fun saveAddress(scheme: String? = null) {
+                        val next = try { config.withServer(RommAddress.normalizeInput(entered, scheme)) } catch (_: IllegalArgumentException) {
+                            Toasts.show("Enter a valid HTTP or HTTPS website URL without credentials, query, fragment or /api")
+                            return
+                        }
+                        if (RommSettingsState.config == config && next != config) RommSettingsState.save(next)
                     }
-                    if (address != config.server) RommSettingsState.save(RommConfig(server = address))
+                    if (RommAddress.needsScheme(entered)) {
+                        // Validate the address before asking; choosing HTTPS here does not save or connect.
+                        try { RommAddress.normalizeInput(entered, "https") } catch (_: IllegalArgumentException) {
+                            Toasts.show("Enter a valid server address without credentials, query, fragment or /api")
+                            return@ask
+                        }
+                        Confirm.ask("Choose RoMM protocol", "This address has no protocol. Choose HTTPS or HTTP. HTTP still requires Allow HTTP connections before connecting.",
+                            "HTTPS", alt = "HTTP", altAction = { saveAddress("http") }) { saveAddress("https") }
+                    } else saveAddress()
+                }
+            },
+            SettingRow(
+                "Allow HTTP connections", "", Palette.Peach, Glyph.Shield,
+                "HTTP does not encrypt API credentials, library information or downloads. Use only trusted networks or an encrypted VPN. Approval applies only to this server and resets when its address changes. Enter an explicit http:// URL first.",
+                toggle = config.allowHttpConnections, keywords = "romm http unencrypted security lan vpn tailscale twingate",
+            ) {
+                if (!RommSettingsState.available()) return@SettingRow
+                if (config.allowHttpConnections) RommSettingsState.save(config.withHttpApproval(false))
+                else if (!config.server.startsWith("http://")) Toasts.show("Enter an explicit http:// RoMM server URL first, then allow HTTP")
+                else Confirm.ask(
+                    "Allow HTTP connections?",
+                    "HTTP exposes API credentials, library information and downloads. Use only a trusted network or encrypted VPN. Allow for this RoMM server?",
+                    "Allow HTTP",
+                ) {
+                    if (RommSettingsState.config == config) RommSettingsState.save(config.withHttpApproval(true))
                 }
             },
             SettingRow(

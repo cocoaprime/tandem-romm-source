@@ -234,7 +234,8 @@ object Nav {
 object Toasts {
     const val DEFAULT_MS = 2800L
     var message by mutableStateOf<String?>(null)
-    private var serial = 0
+    // Repeating identical text must still restart ToastHost's dismissal effect on both displays.
+    private var serial by mutableIntStateOf(0)
     /** How long the current message stays up. */
     var shownMs = DEFAULT_MS
         private set

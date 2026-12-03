@@ -131,7 +131,8 @@ internal object RommHome {
             }
             if (!ready || platforms != null || connectingJob?.isActive == true) return@LaunchedEffect
             val stamp = revision
-            val api = RommLibraryClient(current, RommHttpTransport(NetGate::check), NetGate::check)
+            val policy = RommSettingsState.networkPolicy(current)
+            val api = RommLibraryClient(current, RommHttpTransport(policy), policy::check)
             connectionError = null
             connecting = true
             connectingJob = scope.launch {

@@ -48,9 +48,9 @@ internal object RommDownloads {
         val key: RommInstallOrigin, val platform: RommPlatformInfo, val game: RommGameInfo,
         val config: RommConfig, val revision: Int, val chosen: Pair<Request, RommDestination>?,
     ) {
+        val policy = RommSettingsState.networkPolicy(config)
         val control = RommTransferControl {
-            NetGate.check()
-            if (config != RommSettingsState.config) throw RommBrowseFailure(RommProblem.Disabled)
+            policy.check()
         }
         var job: Job? = null
         var cancelMessage = RommDownloadProblem.Cancelled.message
@@ -380,7 +380,7 @@ internal object RommDownloads {
     private suspend fun prepare(task: Task): Pair<Request, RommDestination>? {
         val (request, plan) = runInterruptible(Dispatchers.IO) {
             task.control.check()
-            val (layout, details) = RommLibraryClient(task.config, RommHttpTransport(task.control::check), task.control::check)
+            val (layout, details) = RommLibraryClient(task.config, RommHttpTransport(task.policy), task.control::check)
                 .prepareDownload(task.game)
             val plan = plan(task.platform, details, task.config, layout)
             if (plan.platforms.isEmpty()) throw RommDownloadFailure(RommDownloadProblem.LaunchEntry)
@@ -436,7 +436,7 @@ internal object RommDownloads {
                     rejectLocalDuplicate(currentLibraries, setOf(destination.platform.id), request.layout)
                 }
                 store.rememberIfAbsent("${task.key.serverKey}:${request.platform.id}", "${destination.platform.id}|${destination.folder.path}")
-                val transport = RommHttpStreamTransport()
+                val transport = RommHttpStreamTransport(task.policy)
                 val showPhase: (RommTransferPhase) -> Unit = { phase ->
                         scope.launch {
                             update(task) { status ->
@@ -474,7 +474,7 @@ internal object RommDownloads {
                         val kind = MediaKind.Box
                         if (Media.has(savedGame, kind) || Libraries.of(savedGame)?.art?.find(ArtIndex.Kind.Box, savedGame)?.isFile == true)
                             return@runInterruptible true
-                        val fetch = RommHttpTransport(transfer::check)
+                        val fetch = RommHttpTransport(task.policy)
                         val saved = RommImport.saveCover(covers, { url ->
                             fetch.bytes(url, request.config.token, RommArtworkAddress.MAX_BYTES)
                         }) { data ->

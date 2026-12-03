@@ -25,7 +25,7 @@ class RommDownloader(
     fun download(config: RommConfig, gameId: Long, file: RommDownloadFile, directory: File, control: RommTransferControl,
                  validateDestination: () -> Unit = {}, phase: (RommTransferPhase) -> Unit = {},
                  progress: (Long, Long) -> Unit = { _, _ -> }): RommDownloaded {
-        if (!config.enabled || !config.configured) throw RommBrowseFailure(RommProblem.Disabled)
+        RommNetworkPolicy.server(config)
         require(file.size >= 0)
         val url = RommDownloadNames.url(config.server, gameId, file)
         control.check(); validateDestination()

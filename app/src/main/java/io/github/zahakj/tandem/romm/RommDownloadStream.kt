@@ -1,6 +1,7 @@
 package io.github.zahakj.tandem.romm
 
 import java.io.Closeable
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,13 +39,13 @@ fun interface RommStreamTransport {
 
 /** Original-file streaming. No redirects, HTTP caches, decompression or whole-ROM buffering. */
 class RommHttpStreamTransport(
+    private val policy: RommNetworkPolicy,
     private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : RommStreamTransport {
     override fun open(url: String, token: String, control: RommTransferControl): RommStream {
         control.check()
-        require(RommAddress.validToken(token))
-        val target = URL(url)
-        require(target.protocol == "https" && target.userInfo == null)
+        val target = policy.target(url)
+        policy.checkToken(token)
         val connection = openConnection(target)
         try {
             control.attach(connection)
@@ -57,6 +58,7 @@ class RommHttpStreamTransport(
             connection.setRequestProperty("Accept", "application/octet-stream")
             connection.setRequestProperty("Accept-Encoding", "identity")
             control.check()
+            policy.check()
             when (connection.responseCode) {
                 200 -> Unit
                 401 -> throw RommBrowseFailure(RommProblem.Authentication)
@@ -73,7 +75,17 @@ class RommHttpStreamTransport(
             val length = rawLength?.toLongOrNull()
             if (rawLength != null && (length == null || length < 0)) throw RommDownloadFailure(RommDownloadProblem.Response)
             control.check()
-            return RommStream(connection.inputStream, length) { control.detach(connection); connection.disconnect() }
+            policy.check()
+            val input = object : FilterInputStream(connection.inputStream) {
+                private fun check() { control.check(); policy.check() }
+                override fun read(): Int { check(); return super.read().also { check() } }
+                override fun read(bytes: ByteArray, offset: Int, count: Int): Int {
+                    check()
+                    return `in`.read(bytes, offset, count).also { check() }
+                }
+                override fun skip(count: Long): Long { check(); return super.skip(count).also { check() } }
+            }
+            return RommStream(input, length) { control.detach(connection); connection.disconnect() }
         } catch (e: Exception) {
             control.detach(connection); connection.disconnect()
             throw e

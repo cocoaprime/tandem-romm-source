@@ -31,13 +31,29 @@ See the [copyright and modification notice](NOTICE.md).
 
 1. Open **Tandem Settings → Library & art → RoMM**. You can also open
    **Quick settings → Tandem settings**.
-2. Enter your server address without the trailing `/api` (`https://` is added automatically if omitted).
+2. Enter your server address without the trailing `/api` (an omitted protocol opens an HTTP/HTTPS choice).
+   For HTTP, enter an explicit `http://` address, then enable **Allow HTTP connections** and confirm the warning.
+   HTTP is disabled by default; Tailscale and Twingate addresses and custom ports/subpaths are supported.
    Add a dedicated RoMM Client API Token with `platforms.read` and `roms.read` permissions.
 3. Turn on **Enable RoMM**. Select **Test RoMM connection** to confirm the server responds.
 4. Open **Browse RoMM library** or select a dimmed game in a Home system. Check **Download to**
    before downloading. If Tandem cannot find a platform folder, it prompts you to choose one.
 
 RoMM is optional. Private mode blocks access to the server.
+
+HTTPS uses Android's normal certificate and hostname verification. Tandem never falls back to HTTP.
+HTTP does not encrypt API credentials, library information or downloads at the application transport level;
+use it only on trusted networks or appropriately encrypted private connections, such as an encrypted VPN.
+HTTP approval is saved securely for the configured server's scheme, host, port and proxy path. Changing
+the server clears approval and the token and disables RoMM. Turning HTTP off stops further HTTP requests
+and cancels transfers; requests already sent cannot be recalled. Unrelated Tandem services remain HTTPS-only.
+
+When testing on Android, check both HTTPS and explicitly approved HTTP: connect, browse/search, view details
+and covers, download one file and a multi-file game, switch apps during a download, then restart and repeat.
+Also check HTTP is blocked before approval and after disabling it, changing the server clears approval,
+private mode stays offline, redirects are rejected and invalid HTTPS certificates still fail. Test internal
+storage and SD destinations, both screens and controller navigation. Host-side automated tests do not replace
+these device checks.
 
 [See the original Tandem screenshots and layouts](https://zahakj.github.io/tandem/).
 

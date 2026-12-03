@@ -116,6 +116,8 @@ data class SettingRow(
      * (docs/TRANSLATING.md); it never shows.
      */
     val en: String = label,
+    /** Optional part of the help text to emphasize without displaying markup. */
+    val helpEmphasis: String? = null,
     val onClick: () -> Unit,
 ) {
     val kind: RowKind get() = when {
@@ -744,13 +746,13 @@ private fun SidePanelContent(r: SettingRow) {
         Column(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (r.preview != null) {
                 // Help is cut short (five lines) so the preview keeps its room; the preview shrinks to fit what's left.
-                if (r.help != null) Text(r.help, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                if (r.help != null) Text(settingHelpText(r.help, r.helpEmphasis), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 5, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 FitInside(Modifier.fillMaxWidth().weight(1f)) { r.preview.invoke() }
             } else {
                 val help = rememberScrollState()
                 Box(Modifier.fillMaxSize().fadingEdges(help).verticalScroll(help)) {
-                    if (r.help != null) Text(r.help, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                    if (r.help != null) Text(settingHelpText(r.help, r.helpEmphasis), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 }
             }
         }
@@ -808,3 +810,13 @@ private fun AboutPanel() {
         Text(Tx.s(R.string.settings_about_panel), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center)
     }
 }
+
+
+internal fun settingHelpText(help: String, emphasis: String?): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(help)
+        if (!emphasis.isNullOrEmpty()) {
+            val start = help.indexOf(emphasis)
+            if (start >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), start, start + emphasis.length)
+        }
+    }

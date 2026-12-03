@@ -40,7 +40,7 @@ class RommClientTest {
     }
 
     @Test fun incompleteOrUnsafeConfigurationNeverSendsRequests() {
-        for (candidate in listOf(config.copy(token = ""), config.copy(token = "bad\r\nheader"), config.copy(server = "http://romm.example.test"))) {
+        for (candidate in listOf(config.copy(token = ""), config.copy(token = "bad\r\nheader"))) {
             val transport = FakeTransport()
             assertEquals(RommResult.Failed(RommProblem.Configuration), RommClient(transport) {}.test(candidate))
             assertTrue(transport.calls.isEmpty())
@@ -128,22 +128,22 @@ class RommClientTest {
         assertEquals("https://[2001:db8::1]:8443", RommAddress.normalize("https://[2001:db8::1]:8443/"))
     }
 
-    @Test fun settingsAddressesDefaultToHttpsForHostsPortsAndSubpaths() {
+    @Test fun settingsAddressesRequireProtocolChoiceForHostsPortsAndSubpaths() {
         for (host in listOf("romm.example.test", "romm.example.ts.net", "romm", "192.0.2.1", "[2001:db8::1]")) {
-            assertEquals("https://$host", RommAddress.normalizeInput(" $host/ "))
-            assertEquals("https://$host:8443/library", RommAddress.normalizeInput("$host:8443/library/"))
+            assertEquals("https://$host", RommAddress.normalizeInput(" $host/ ", "https"))
+            assertEquals("https://$host:8443/library", RommAddress.normalizeInput("$host:8443/library/", "https"))
         }
     }
 
     @Test fun settingsAddressesKeepExistingHttpsAndNormalizeToTheSameServer() {
         val saved = "https://romm.example.test:8443/library"
         assertEquals(saved, RommAddress.normalizeInput(" HTTPS://romm.example.test:8443/library/ "))
-        assertEquals(saved, RommAddress.normalizeInput("romm.example.test:8443/library"))
+        assertEquals(saved, RommAddress.normalizeInput("romm.example.test:8443/library", "https"))
         assertEquals(saved, RommAddress.normalizeInput(saved))
     }
 
     @Test fun settingsAddressesStillRejectUnsafeAndMalformedInput() {
-        for (address in listOf("", "https://", "http://romm.example.test", "http:8443", "https:/romm.example.test",
+        for (address in listOf("", "https://", "http:8443", "https:/romm.example.test",
             "https:romm.example.test", "ftp://romm.example.test", "file:/romm", "javascript:alert(1)",
             "u:p@romm.example.test", "romm.example.test/?token=private", "romm.example.test/#private",
             "romm.example.test/a/../b", "romm.example.test/%2e%2e", "romm.example.test/api/",
@@ -153,7 +153,7 @@ class RommClientTest {
     }
 
     @Test fun addressesRejectCredentialsQueriesFragmentsAndTraversal() {
-        for (address in listOf("", "romm.example.test", "http://romm.example.test", "file:///romm", "https://u:p@romm.example.test", "https://romm.example.test/?token=private", "https://romm.example.test/#private", "https://romm.example.test/a/../b", "https://romm.example.test/%2e%2e", "https://romm.example.test/api/", "https://romm.example.test/openapi.json", "https://romm.example.test:0", "https://romm.example.test:99999")) {
+        for (address in listOf("", "romm.example.test", "file:///romm", "https://u:p@romm.example.test", "https://romm.example.test/?token=private", "https://romm.example.test/#private", "https://romm.example.test/a/../b", "https://romm.example.test/%2e%2e", "https://romm.example.test/api/", "https://romm.example.test/openapi.json", "https://romm.example.test:0", "https://romm.example.test:99999")) {
             assertThrows(IllegalArgumentException::class.java) { RommAddress.normalize(address) }
         }
         assertThrows(IllegalArgumentException::class.java) { RommAddress.normalize("https://romm.example.test/" + "a".repeat(2048)) }

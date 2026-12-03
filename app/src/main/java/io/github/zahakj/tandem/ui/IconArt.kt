@@ -147,6 +147,8 @@ object Images {
         val app = ctx.applicationContext
         coil.Coil.setImageLoader {
             coil.ImageLoader.Builder(app)
+                // RoMM passes artwork bytes to Coil. Every URL handled by the shared loader stays HTTPS-only.
+                .okHttpClient { io.github.zahakj.tandem.HttpsOnly.imageClient() }
                 .memoryCache { coil.memory.MemoryCache.Builder(app).maxSizePercent(0.15).build() }
                 // Private mode: pictures from the web come from the disk cache only (Offline.kt).
                 .components { add(OfflineImages); add(coil.decode.VideoFrameDecoder.Factory()) }

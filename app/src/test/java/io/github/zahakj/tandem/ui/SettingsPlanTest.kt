@@ -76,7 +76,7 @@ class SettingsPlanTest {
         val rows = SettingsPlan.pages.getValue(sub.id).flatMap { it.main }
         assertEquals(setOf("RoMM"), rows.map { it.section }.toSet())
         assertEquals(
-            setOf("RoMM server URL", "RoMM API token", "Enable RoMM", "Test RoMM connection",
+            setOf("RoMM server URL", "Allow HTTP connections", "RoMM API token", "Enable RoMM", "Test RoMM connection",
                 "Hide empty RoMM platforms", "Browse RoMM library", "Forget RoMM"),
             rows.map { it.label }.toSet(),
         )

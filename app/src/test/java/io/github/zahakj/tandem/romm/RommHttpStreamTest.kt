@@ -8,6 +8,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class RommHttpStreamTest {
+    private fun transport(open: (URL) -> HttpURLConnection) = RommHttpStreamTransport(
+        RommNetworkPolicy(RommConfig("https://fixture.example.test", "synthetic-token", true)), open)
+
     private class Connection(val code: Int = 200, val headers: Map<String, String> = emptyMap()) : HttpURLConnection(URL("https://fixture.example.test")) {
         var closed = false
         var read = false
@@ -22,7 +25,7 @@ class RommHttpStreamTest {
 
     @Test fun rawAuthenticatedStreamRejectsRedirectsAndCachesAndCloses() {
         val connection = Connection(headers = mapOf("Content-Length" to "3000000000"))
-        RommHttpStreamTransport { connection }.open("https://fixture.example.test/api/roms/9/content/Fixture.iso", "synthetic-token", RommTransferControl {}).use {
+        transport { connection }.open("https://fixture.example.test/api/roms/9/content/Fixture.iso", "synthetic-token", RommTransferControl {}).use {
             assertEquals(3_000_000_000L, it.length)
             assertFalse(connection.instanceFollowRedirects); assertFalse(connection.useCaches)
             assertEquals("identity", connection.getRequestProperty("Accept-Encoding"))
@@ -35,7 +38,7 @@ class RommHttpStreamTest {
     @Test fun authenticationErrorsRedirectsAndPartialResponsesDoNotOpenBodies() {
         for (code in listOf(401, 403, 302, 307, 404, 500, 206)) {
             val connection = Connection(code)
-            assertThrows(RommBrowseFailure::class.java) { RommHttpStreamTransport { connection }.open("https://fixture.example.test", "synthetic-token", RommTransferControl {}) }
+            assertThrows(RommBrowseFailure::class.java) { transport { connection }.open("https://fixture.example.test", "synthetic-token", RommTransferControl {}) }
             assertFalse(connection.read); assertTrue(connection.closed)
         }
     }
@@ -43,7 +46,7 @@ class RommHttpStreamTest {
     @Test fun compressedLoginAndMalformedLengthResponsesAreRejected() {
         for (headers in listOf(mapOf("Content-Encoding" to "gzip"), mapOf("Content-Type" to "text/html; charset=utf-8"), mapOf("Content-Type" to "application/json"), mapOf("Content-Length" to "bad"))) {
             val connection = Connection(headers = headers)
-            assertThrows(RommDownloadFailure::class.java) { RommHttpStreamTransport { connection }.open("https://fixture.example.test", "synthetic-token", RommTransferControl {}) }
+            assertThrows(RommDownloadFailure::class.java) { transport { connection }.open("https://fixture.example.test", "synthetic-token", RommTransferControl {}) }
             assertFalse(connection.read); assertTrue(connection.closed)
         }
     }
@@ -51,7 +54,7 @@ class RommHttpStreamTest {
     @Test fun cancelledConnectionIsDisconnectedAndCannotBeReused() {
         val connection = Connection()
         val control = RommTransferControl {}
-        RommHttpStreamTransport { connection }.open("https://fixture.example.test", "synthetic-token", control).use {
+        transport { connection }.open("https://fixture.example.test", "synthetic-token", control).use {
             control.cancel(); assertTrue(connection.closed)
             assertThrows(RommDownloadFailure::class.java) { control.check() }
         }
@@ -59,9 +62,9 @@ class RommHttpStreamTest {
 
     @Test fun privateModeAndCleartextStopBeforeOpeningAConnection() {
         var opened = false
-        val transport = RommHttpStreamTransport { opened = true; Connection() }
+        val transport = transport { opened = true; Connection() }
         assertThrows(PrivateOffline::class.java) { transport.open("https://fixture.example.test", "synthetic-token", RommTransferControl { throw PrivateOffline() }) }
-        assertThrows(IllegalArgumentException::class.java) { transport.open("http://fixture.example.test", "synthetic-token", RommTransferControl {}) }
+        assertThrows(RommBrowseFailure::class.java) { transport.open("http://fixture.example.test", "synthetic-token", RommTransferControl {}) }
         assertFalse(opened)
     }
 }

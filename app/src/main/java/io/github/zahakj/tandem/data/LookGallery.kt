@@ -8,7 +8,6 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -226,14 +225,10 @@ class LookDownloads(private val cacheDir: File, private val agent: String, priva
     private fun get(url: String, to: File, max: Long, headers: Map<String, String> = emptyMap()): Pair<String, String>? {
         if (GalleryUrls.safeUrl(url) == null) throw LookFileException(LookProblem.BadPath, "https only")
         gate()
-        val c = URL(url).openConnection() as HttpURLConnection
+        var connection: HttpURLConnection? = null
         try {
-            c.connectTimeout = 12_000
-            c.readTimeout = 25_000
-            // HttpURLConnection never follows a redirect from https to http; the end must still be https.
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", agent)
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            val c = io.github.zahakj.tandem.HttpsOnly.request(url, headers + ("User-Agent" to agent), checkNetwork = gate)
+            connection = c
             val code = c.responseCode
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED) return null
             if (!c.url.protocol.equals("https", true)) throw LookFileException(LookProblem.BadPath, "https only")
@@ -259,7 +254,7 @@ class LookDownloads(private val cacheDir: File, private val agent: String, priva
             to.delete()
             throw e
         } finally {
-            c.disconnect()
+            connection?.disconnect()
         }
     }
 }
