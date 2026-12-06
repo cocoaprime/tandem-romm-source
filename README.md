@@ -41,6 +41,10 @@ See the [copyright and modification notice](NOTICE.md).
 
 RoMM is optional. Private mode blocks access to the server.
 
+Home refreshes its RoMM catalogue once after device sleep or primary display sleep.
+Platforms are fetched again and game pages reload as systems are viewed; there is no timed polling.
+See [wake refresh behaviour and removal instructions](docs/romm-wake-refresh.md).
+
 HTTPS uses Android's normal certificate and hostname verification. Tandem never falls back to HTTP.
 HTTP does not encrypt API credentials, library information or downloads at the application transport level;
 use it only on trusted networks or appropriately encrypted private connections, such as an encrypted VPN.

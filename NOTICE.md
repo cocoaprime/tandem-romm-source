@@ -12,6 +12,9 @@ upstream work.
 
 ## Dated changes in this fork
 
+- **6 December 2026:** refresh the RoMM Home catalogue once after device sleep or
+  primary display sleep, with shared wake detection for dual-screen use.
+
 - **3 December 2026:** added opt-in HTTP RoMM connectivity for trusted LAN and encrypted
   VPN routes including Tailscale and Twingate. Added explicit protocol selection, server-bound
   approval, transfer revocation, HTTPS enforcement for unrelated services and notification fixes.

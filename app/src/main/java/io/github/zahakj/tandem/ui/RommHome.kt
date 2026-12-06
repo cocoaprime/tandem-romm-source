@@ -33,7 +33,8 @@ internal object RommHome {
     private var connecting by mutableStateOf(false)
     private var connectionError by mutableStateOf<String?>(null)
     private var retryConnection by mutableIntStateOf(0)
-    private var revision = 0
+    private var revision by mutableIntStateOf(0)
+    private var observedWake = 0
     private var demand by mutableStateOf<Pair<String, Int>?>(null)
     private var served: Pair<String, Int>? = null
     private var failedSystem by mutableStateOf<String?>(null)
@@ -107,10 +108,15 @@ internal object RommHome {
         val current = RommSettingsState.config
         val closed = NetGate.closed
         val enabled = current.enabled && current.configured && !closed
-        LaunchedEffect(current, closed, retryConnection) {
+        val wake = RommWakeRefresh.generation
+        LaunchedEffect(current, closed, retryConnection, wake) {
             val next = current.takeIf { enabled }
-            if (config != next) {
+            // Shared consumption prevents the two displays from refreshing the same wake twice.
+            val woke = observedWake != wake
+            observedWake = wake
+            if (config != next || (woke && enabled)) {
                 revision++
+                if (woke) RommDetails.close()
                 config = next
                 platforms = null
                 localSystems = emptyList()
@@ -161,7 +167,7 @@ internal object RommHome {
         val system = systems[systemId]
         val current = config
         val request = demand?.takeIf { it.first == systemId }
-        LaunchedEffect(current, system?.key, system?.remote, request) {
+        LaunchedEffect(current, system?.key, system?.remote, request, revision) {
             if (system == null || !ready || !atHomeLibrary() || loadingSystem == system.key) return@LaunchedEffect
             val missing = system.remote.filter { it.id !in pages }
             val targets = if (missing.isNotEmpty()) missing else if (request != null && request != served)
