@@ -662,8 +662,9 @@ class MainActivity : ComponentActivity() {
     private fun afterBindings(event: KeyEvent, code: Int): Boolean {
         // Trying layouts (Start › Layout): A keeps and B puts back, before any screen or Back handler sees them.
         if (io.github.zahakj.tandem.ui.LayoutSwitch.onKey(code, event.action == KeyEvent.ACTION_DOWN, event.repeatCount)) return true
-        // Nothing highlighted (after touch, say): the first D-pad press brings the highlight back.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && code in DPAD_KEYS) io.github.zahakj.tandem.ui.FocusCards.rescue(libraryRoot())
+        // Lazy grids can dispose a focused tile during a fast hold. Recover on repeats too, so releasing
+        // the stick or touching the screen isn't required before controller navigation works again.
+        if (event.action == KeyEvent.ACTION_DOWN && code in DPAD_KEYS) io.github.zahakj.tandem.ui.FocusCards.rescue(libraryRoot())
         // A held D-pad: the highlight moves on every repeat, the details follow it more calmly (Selection.follow).
         if (isDpad(code)) Selection.holding(event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0)
         if (event.action == KeyEvent.ACTION_DOWN) when (code) {

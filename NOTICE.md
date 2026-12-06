@@ -12,6 +12,9 @@ upstream work.
 
 ## Dated changes in this fork
 
+- **6 December 2026:** preserve Home selection after closing RoMM game details,
+  bound platform-grid focus scrolling and recover missing focus during held controller input.
+
 - **6 December 2026:** refresh the RoMM Home catalogue once after device sleep or
   primary display sleep, with shared wake detection for dual-screen use.
 

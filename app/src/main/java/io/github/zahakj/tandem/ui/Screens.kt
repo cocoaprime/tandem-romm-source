@@ -512,35 +512,37 @@ private fun GameGrid(routeKey: String, folders: List<GroupItem>, games: List<Gam
     KeepInView(state, targetIndex)
     val showTitles = Store.settings.showTitles
     val aspect = Grid.aspect(showTitles)
-    LazyVerticalGrid(
-        columns = Grid.cells(),
-        // Rows scrolled under the top bar or past the bottom fade out instead of being cut in half.
-        modifier = Modifier.fadingEdges(state),
-        state = state,
-        // Generous edges, so the focused card can grow and glow without being clipped by the grid.
-        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = FocusRoom, bottom = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (headings) item("h:folders", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(Tx.s(R.string.home_grid_folders), Palette.Lavender) }
-        items(folders, key = { it.key }, contentType = { "folder" }) { f ->
-            GroupCard(
-                f.title, f.games, f.color,
-                // Folders keep a squarer tile even in tall/wide layouts, so their name always fits, and ease into
-                // place when one is hidden or revealed instead of jumping.
-                Modifier.animateItem().aspectRatio(aspect.coerceIn(0.8f, 1.2f)).takesFocus(routeKey, f.key, f.key == target),
-                onFocus = { Selection.current = Selected.Group(f.title, f.subtitle, f.games, f.color, f.target) },
-                onClick = { openFolder(f.route) },
-                hidden = f.hidden,
-            )
-        }
-        if (headings) item("h:games", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(Tx.s(R.string.home_grid_games), Palette.Mint, Modifier.padding(top = 6.dp)) }
-        items(gameKeys, key = { it }, contentType = { if (it in byKey) "game" else "romm" }) { key ->
-            val cell = Modifier.aspectRatio(aspect).takesFocus(routeKey, key, key == target)
-            val game = byKey[key]
-            if (game != null) GameCard(game, cell, onFocus = { Selection.current = Selected.GameItem(game) },
-                onClick = { Launcher.launch(ctx, game) })
-            else remoteByKey[key]?.let { RommHomeTile(it, cell) }
+    GridScrolling(state) {
+        LazyVerticalGrid(
+            columns = Grid.cells(),
+            // Rows scrolled under the top bar or past the bottom fade out instead of being cut in half.
+            modifier = Modifier.fadingEdges(state),
+            state = state,
+            // Generous edges, so the focused card can grow and glow without being clipped by the grid.
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = FocusRoom, bottom = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (headings) item("h:folders", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(Tx.s(R.string.home_grid_folders), Palette.Lavender) }
+            items(folders, key = { it.key }, contentType = { "folder" }) { f ->
+                GroupCard(
+                    f.title, f.games, f.color,
+                    // Folders keep a squarer tile even in tall/wide layouts, so their name always fits, and ease into
+                    // place when one is hidden or revealed instead of jumping.
+                    Modifier.animateItem().aspectRatio(aspect.coerceIn(0.8f, 1.2f)).takesFocus(routeKey, f.key, f.key == target),
+                    onFocus = { Selection.current = Selected.Group(f.title, f.subtitle, f.games, f.color, f.target) },
+                    onClick = { openFolder(f.route) },
+                    hidden = f.hidden,
+                )
+            }
+            if (headings) item("h:games", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(Tx.s(R.string.home_grid_games), Palette.Mint, Modifier.padding(top = 6.dp)) }
+            items(gameKeys, key = { it }, contentType = { if (it in byKey) "game" else "romm" }) { key ->
+                val cell = Modifier.aspectRatio(aspect).takesFocus(routeKey, key, key == target)
+                val game = byKey[key]
+                if (game != null) GameCard(game, cell, onFocus = { Selection.current = Selected.GameItem(game) },
+                    onClick = { Launcher.launch(ctx, game) })
+                else remoteByKey[key]?.let { RommHomeTile(it, cell) }
+            }
         }
     }
 }

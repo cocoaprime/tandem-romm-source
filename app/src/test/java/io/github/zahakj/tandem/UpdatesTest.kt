@@ -89,6 +89,20 @@ class UpdatesTest {
         assertNull(Releases.latest("[$stable]", "0.9.1"))
     }
 
+    @Test fun menuFixPreviewUpdatesExistingRoMMAndCanAdvanceToStable() {
+        val preview = release("romm-0.9.3-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        for (installed in listOf("0.9.1", "0.9.2")) {
+            val next = Releases.latest("[$preview]", installed)!!
+            assertEquals("0.9.3-preview.1", next.version)
+            assertEquals("Tandem-RoMM_Preview.apk", next.apkName)
+            assertEquals(hash, Releases.sumFor("$hash  Tandem-RoMM_Preview.apk", next.apkName))
+        }
+        assertNull(Releases.latest("[$preview]", "0.9.3-preview.1"))
+        assertNull(Releases.latest("[$preview]", "0.9.3"))
+        val stable = release("romm-0.9.3", apk = "Tandem-RoMM.apk")
+        assertEquals("0.9.3", Releases.latest("[$preview,$stable]", "0.9.3-preview.1")!!.version)
+    }
+
     @Test fun selectsNewestPreviewByVersionFromTheReleaseList() {
         val first = release("romm-0.6.0-preview.9", pre = true, apk = "Tandem-RoMM_Preview.apk")
         val second = release("romm-0.6.0-preview.10", pre = true, apk = "Tandem-RoMM_Preview.apk")

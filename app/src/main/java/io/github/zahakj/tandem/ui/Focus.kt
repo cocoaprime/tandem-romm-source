@@ -512,6 +512,21 @@ private class ListBringIntoView(pad: Float, private val state: LazyListState) : 
     }
 }
 
+/** A grid must also stop requesting padding once it reaches the beginning or end of its content. */
+@OptIn(ExperimentalFoundationApi::class)
+private class GridBringIntoView(pad: Float, private val state: LazyGridState) : PaddedBringIntoView(pad) {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val requested = super.calculateScrollDistance(offset, size, containerSize)
+        val info = state.layoutInfo
+        val first = info.visibleItemsInfo.minByOrNull { it.index } ?: return requested
+        val last = info.visibleItemsInfo.maxByOrNull { it.index } ?: return requested
+        // Use the whole last row: covers and full-width headings can have different heights.
+        val lastBottom = info.visibleItemsInfo.maxOf { it.offset.y + it.size.height }
+        return gridFocusScrollDistance(requested, first.index, first.offset.y, last.index, lastBottom,
+            info.totalItemsCount, info.viewportEndOffset, info.afterContentPadding)
+    }
+}
+
 /** For a list that scrolls itself in another way (the home rows snap to each row). */
 @OptIn(ExperimentalFoundationApi::class)
 private object NoBringIntoView : BringIntoViewSpec {
@@ -537,6 +552,15 @@ fun PaddedScrolling(pad: Dp = 40.dp, content: @Composable () -> Unit) {
 fun ListScrolling(state: LazyListState, pad: Dp = 40.dp, content: @Composable () -> Unit) {
     val px = with(LocalDensity.current) { pad.toPx() }
     val spec = remember(px, state) { ListBringIntoView(px, state) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/** Focus scrolling bounded by this grid's remaining content, including its bottom padding. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GridScrolling(state: LazyGridState, pad: Dp = 40.dp, content: @Composable () -> Unit) {
+    val px = with(LocalDensity.current) { pad.toPx() }
+    val spec = remember(px, state) { GridBringIntoView(px, state) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
 }
 

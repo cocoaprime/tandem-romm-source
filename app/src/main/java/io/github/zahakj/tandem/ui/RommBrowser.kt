@@ -68,6 +68,9 @@ internal object RommDetails {
     fun close() {
         entry = null
         RommDownloads.dismissChoices()
+        // Recompute the underlying view's target from its last highlighted game before handing focus back.
+        // Without this, a target composed before navigating to the RoMM tile can reclaim focus on layer removal.
+        Nav.focusTick++
     }
 
     fun matches(platform: RommPlatformInfo, game: RommGameInfo): Boolean =
