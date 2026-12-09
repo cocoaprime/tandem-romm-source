@@ -38,8 +38,9 @@ internal object RommHome {
     private var demand by mutableStateOf<Pair<String, Int>?>(null)
     private var served: Pair<String, Int>? = null
     private var failedSystem by mutableStateOf<String?>(null)
+    private var gameError by mutableStateOf<String?>(null)
     private var loadingSystem by mutableStateOf<String?>(null)
-    val contentVersion: Any get() = listOf(pages, knownShortcuts, failedSystem, loadingSystem, RommDownloads.availabilityVersion)
+    val contentVersion: Any get() = listOf(pages, knownShortcuts, failedSystem, gameError, loadingSystem, RommDownloads.availabilityVersion)
     private val ready get() = config?.let { it == RommSettingsState.config && it.enabled && it.configured } == true && !NetGate.closed
     val systems by derivedStateOf {
         if (!ready) emptyMap() else homeRommSystems(platforms.orEmpty(), localSystems, RommDownloads.mappedSystems,
@@ -65,7 +66,8 @@ internal object RommHome {
         when {
             connecting || config != RommSettingsState.config -> "Connecting to RoMM…"
             connectionError != null -> connectionError
-            platforms != null -> "Connected · ${platforms?.size} platforms"
+            failedSystem != null -> gameError
+            platforms != null -> "${platforms?.size} platforms loaded · Test connection to check game access"
             else -> null
         } else null
 
@@ -132,6 +134,7 @@ internal object RommHome {
                 client = null
                 loadingSystem = null
                 failedSystem = null
+                gameError = null
                 connecting = false
                 connectionError = null
             }
@@ -187,10 +190,13 @@ internal object RommHome {
                     val spare = updated.filterKeys { it !in active }.entries.toList().takeLast((6 - active.size).coerceAtLeast(0))
                     pages = spare.associate { it.toPair() } + updated.filterKeys { it in active }
                 }
-                if (failedSystem == system.key) failedSystem = null
+                if (failedSystem == system.key) { failedSystem = null; gameError = null }
             } catch (e: CancellationException) { throw e
-            } catch (_: Exception) {
-                if (stamp == revision) failedSystem = system.key
+            } catch (e: Exception) {
+                if (stamp == revision) {
+                    failedSystem = system.key
+                    gameError = (e as? RommBrowseFailure)?.problem?.message ?: "Could not load RoMM games. Try again"
+                }
             } finally {
                 if (stamp == revision && loadingSystem == system.key) loadingSystem = null
                 if (stamp == revision && request != null && demand == request) served = request
@@ -275,7 +281,8 @@ internal object RommHome {
             else -> "More RoMM games"
         }
         return cards + GridItem("romm-more:$systemId", TileKind.BuiltIn, title, "RoMM", "", color,
-            TileArt.Symbol(Glyph.Cartridge, color), emptyList(), Selected.Setting(title, "RoMM", system.title, color, "Load"),
+            TileArt.Symbol(Glyph.Cartridge, color), emptyList(), Selected.Setting(title, "RoMM",
+                if (systemId == failedSystem) gameError ?: system.title else system.title, color, "Load"),
             default = false, open = { if (ready && loadingSystem != systemId) demand = systemId to ((demand?.second ?: 0) + 1) })
     }
 }

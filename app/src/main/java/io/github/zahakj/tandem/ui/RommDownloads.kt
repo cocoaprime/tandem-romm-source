@@ -536,14 +536,17 @@ internal object RommDownloads {
         states[key]?.let { states[key] = it.copy(text = message, active = false) }
     }
 
-    private fun error(e: Exception, transfer: RommTransferControl): String = when {
-        transfer.isCancelled -> RommDownloadProblem.Cancelled.message
-        e is RommDownloadFailure -> e.problem.message
-        e is RommBrowseFailure -> e.problem.message
-        e is PrivateOffline -> RommProblem.PrivateMode.message
-        e is SocketTimeoutException -> RommProblem.Timeout.message
-        e is SSLException -> RommProblem.Tls.message
-        e is SecurityException -> RommDownloadProblem.Folder.message
-        else -> "Download stopped. Check network access, free space and storage, then retry"
+    private fun error(e: Exception, transfer: RommTransferControl): String {
+        RommDiagnostics.record(RommDiagnostics.downloadFailure(e, transfer.isCancelled))
+        return when {
+            transfer.isCancelled -> RommDownloadProblem.Cancelled.message
+            e is RommDownloadFailure -> e.problem.message
+            e is RommBrowseFailure -> e.problem.message
+            e is PrivateOffline -> RommProblem.PrivateMode.message
+            e is SocketTimeoutException -> RommProblem.Timeout.message
+            e is SSLException -> RommProblem.Tls.message
+            e is SecurityException -> RommDownloadProblem.Folder.message
+            else -> "Download stopped. Check network access, free space and storage, then retry"
+        }
     }
 }

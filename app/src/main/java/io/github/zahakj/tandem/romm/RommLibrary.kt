@@ -4,17 +4,14 @@ import io.github.zahakj.tandem.PrivateOffline
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLEncoder
 import javax.net.ssl.SSLException
 
-/** Minimal projections of the verified 5.4.1 schemas; no remote record is a local Tandem Game. */
+/** Normalized projections of the supported RoMM contracts; no remote record is a local Tandem Game. */
 @Serializable
 data class RommPlatformInfo(
     val id: Long,
@@ -37,6 +34,7 @@ data class RommMetadata(
     val developers: List<String> = emptyList(),
     val publishers: List<String> = emptyList(),
     @SerialName("player_count") val players: String = "",
+    /** Unix seconds in Tandem; the API codec converts RoMM's wire milliseconds. */
     @SerialName("first_release_date") val released: Long? = null,
 )
 
@@ -73,113 +71,126 @@ class RommLibraryClient(
     private val config: RommConfig,
     private val transport: RommTransport,
     private val checkNetwork: () -> Unit,
+    private val diagnostics: RommDiagnosticSink,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-    private var verified = false
-    private var parameters = emptySet<String>()
-    private var downloadContract = false
+    constructor(config: RommConfig, transport: RommTransport, checkNetwork: () -> Unit) :
+        this(config, transport, checkNetwork, RommDiagnostics)
 
-    fun platforms(): List<RommPlatformInfo> = safely {
+    private var contract: RommApiContract? = null
+
+    fun compatibility(): RommApiContract = safely(RommEndpoint.Schema) { verify() }
+
+    fun platforms(): List<RommPlatformInfo> = safely(RommEndpoint.Platforms) {
         verify()
-        val list = json.decodeFromString<List<RommPlatformInfo>>(get("/api/platforms"))
-        require(list.all { it.id > 0 && it.name.isNotBlank() && it.romCount >= 0 } && list.map { it.id }.distinct().size == list.size)
-        list.sortedBy { it.title.lowercase() }
+        RommApiCodec.platforms(get("/api/platforms", RommProblem.Permission)).also {
+            diagnostics.record(RommDiagnosticEvent(RommEndpoint.Platforms, count = it.size))
+        }
     }
 
-    fun games(platformId: Long, search: String = "", offset: Int = 0): RommGamePage = safely {
-        require(platformId > 0 && offset >= 0 && search.length <= 200)
-        verify()
-        val query = mutableListOf("platform_ids=$platformId", "limit=$PAGE_SIZE", "offset=$offset")
+    fun games(platformId: Long, search: String = "", offset: Int = 0): RommGamePage = safely(RommEndpoint.Games) {
+        require(platformId > 0)
+        loadGames(platformId, search, offset)
+    }
+
+    /** Unfiltered first page also validates roms.read when there are no visible platforms. */
+    internal fun probeGames(): RommGamePage = safely(RommEndpoint.Games) { loadGames(null, "", 0) }
+
+    private fun loadGames(platformId: Long?, search: String, offset: Int): RommGamePage {
+        require(offset >= 0 && search.length <= 200)
+        val parameters = verify().parameters
+        val query = mutableListOf<String>()
+        if (platformId != null) query += "platform_ids=$platformId"
+        query += listOf("limit=$PAGE_SIZE", "offset=$offset")
         if (search.isNotBlank()) query += "search_term=" + URLEncoder.encode(search.trim(), "UTF-8")
-        // Disable optional full-library indexes only when the running OpenAPI advertises those parameters.
-        for (name in listOf("with_char_index", "with_filter_values", "with_rom_id_index")) {
+        for (name in listOf("with_char_index", "with_filter_values", "with_rom_id_index", "with_provider_metadata", "with_files")) {
             if (name in parameters) query += "$name=false"
         }
         if ("with_total" in parameters) query += "with_total=true"
-        val page = json.decodeFromString<RommGamePage>(get("/api/roms?${query.joinToString("&")}"))
-        require(page.offset == offset && page.limit in 1..PAGE_SIZE && page.items.size <= page.limit)
-        require(page.total == null || page.total >= 0)
-        require(page.items.all { it.id > 0 && it.platformId == platformId && it.fileName.isNotBlank() && it.size >= 0 })
-        require(page.items.map { it.id }.distinct().size == page.items.size)
-        page
+        return RommApiCodec.page(get("/api/roms?${query.joinToString("&")}"), offset, platformId).also {
+            diagnostics.record(RommDiagnosticEvent(RommEndpoint.Games, count = it.items.size,
+                offset = it.offset, limit = it.limit, total = it.total))
+        }
     }
 
-    fun prepareDownload(game: RommGameInfo): RommPreparedDownload = safely {
-        verify()
-        require(downloadContract)
+    fun prepareDownload(game: RommGameInfo): RommPreparedDownload = safely(RommEndpoint.Details) {
+        if (!verify().downloads) throw RommBrowseFailure(RommProblem.Unsupported)
+        require(game.id > 0)
         val body = get("/api/roms/${game.id}")
-        val details = json.decodeFromString<RommGameInfo>(body)
-        val layout = json.decodeFromString<RommDownloadManifest>(body).layout(game.copy(simpleFile = details.simpleFile))
+        val details = RommApiCodec.game(body)
+        if (!details.onDisk) throw RommBrowseFailure(RommProblem.Missing)
+        val layout = RommApiCodec.manifest(body).layout(game.copy(simpleFile = details.simpleFile))
         RommPreparedDownload(layout, details)
     }
 
-    internal fun shortcutGame(shortcut: RommShortcut): RommGameInfo = safely {
-        verify()
-        require(downloadContract && shortcut.serverKey == RommDownloadNames.serverKey(config.server))
-        val game = json.decodeFromString<RommGameInfo>(get("/api/roms/${shortcut.gameId}"))
-        require(game.id == shortcut.gameId && game.platformId == shortcut.platformId && game.fileName.isNotBlank())
+    internal fun shortcutGame(shortcut: RommShortcut): RommGameInfo = safely(RommEndpoint.Details) {
+        if (!verify().details) throw RommBrowseFailure(RommProblem.Unsupported)
+        require(shortcut.gameId > 0 && shortcut.serverKey == RommDownloadNames.serverKey(config.server))
+        val game = RommApiCodec.game(get("/api/roms/${shortcut.gameId}"))
+        require(game.id == shortcut.gameId && game.platformId == shortcut.platformId)
         game
     }
 
-    private fun verify() {
-        if (verified) return
-        val root = json.parseToJsonElement(response(transport.get("${root()}/openapi.json", null))) as? JsonObject
-            ?: throw RommBrowseFailure(RommProblem.Contract)
-        val version = (root["info"] as? JsonObject)?.get("version")?.jsonPrimitive
-        if (version?.isString != true || version.content.removePrefix("v") != "5.4.1") throw RommBrowseFailure(RommProblem.Unsupported)
-        val paths = root["paths"] as? JsonObject ?: throw RommBrowseFailure(RommProblem.Contract)
-        val content = (paths["/api/roms/{id}/content/{file_name}"] as? JsonObject)?.get("get") as? JsonObject
-        downloadContract = (paths["/api/roms/{id}"] as? JsonObject)?.get("get") is JsonObject &&
-            (content?.get("parameters") as? JsonArray).orEmpty().any {
-                val p = it as? JsonObject
-                p?.get("name")?.jsonPrimitive?.content == "file_ids" && p["in"]?.jsonPrimitive?.content == "query"
-            }
-        for (path in listOf("/api/platforms", "/api/roms")) {
-            require((paths[path] as? JsonObject)?.get("get") is JsonObject)
+    private fun verify(): RommApiContract {
+        contract?.let { return it }
+        return RommApiContract.parse(response(transport.get("${root()}/openapi.json", null), RommEndpoint.Schema)).also {
+            contract = it
+            diagnostics.record(RommDiagnosticEvent(RommEndpoint.Schema, version = it.version, mode = it.mode))
         }
-        val operation = (paths["/api/roms"] as JsonObject)["get"] as JsonObject
-        parameters = (operation["parameters"] as? JsonArray).orEmpty().mapNotNull {
-            val parameter = it as? JsonObject
-            if (parameter?.get("in")?.jsonPrimitive?.content == "query") parameter["name"]?.jsonPrimitive?.content else null
-        }.toSet()
-        require(parameters.containsAll(setOf("platform_ids", "search_term", "limit", "offset")))
-        verified = true
     }
 
     private fun root(): String {
         return RommNetworkPolicy.server(config)
     }
 
-    private fun get(path: String): String {
+    private fun get(path: String, permission: RommProblem = RommProblem.LibraryPermission): String {
         checkNetwork()
-        return response(transport.get(root() + path, config.token))
+        val url = root() + path
+        return response(transport.get(url, config.token), RommDiagnostics.endpoint(url), permission)
     }
 
-    private fun response(response: RommResponse): String = when (response.status) {
-        200 -> response.body
-        401 -> throw RommBrowseFailure(RommProblem.Authentication)
-        403 -> throw RommBrowseFailure(RommProblem.LibraryPermission)
-        in 300..399 -> throw RommBrowseFailure(RommProblem.Redirect)
-        404 -> throw RommBrowseFailure(RommProblem.Contract)
-        else -> throw RommBrowseFailure(RommProblem.Server)
+    private fun response(response: RommResponse, endpoint: RommEndpoint, permission: RommProblem = RommProblem.LibraryPermission): String {
+        val type = RommDiagnostics.contentType(response.contentType)
+        diagnostics.record(RommDiagnosticEvent(endpoint, status = response.status, contentType = type))
+        val problem = when (response.status) {
+            200 -> {
+                // Missing MIME is tolerated for older proxies; a declared non-JSON success is never a library.
+                if (type != RommContentType.Missing && type != RommContentType.Json) throw RommBrowseFailure(RommProblem.Contract)
+                return response.body
+            }
+            401 -> RommProblem.Authentication
+            403 -> permission
+            in 300..399 -> RommProblem.Redirect
+            404 -> if (endpoint == RommEndpoint.Details) RommProblem.Missing else RommProblem.Contract
+            422 -> RommProblem.Request
+            429 -> RommProblem.RateLimit
+            else -> RommProblem.Server
+        }
+        throw RommBrowseFailure(problem)
     }
 
-    private fun <T> safely(block: () -> T): T {
+    private fun <T> safely(endpoint: RommEndpoint, block: () -> T): T {
         try {
             root()
             checkNetwork()
             val value = block()
             checkNetwork()
             return value
-        } catch (e: RommBrowseFailure) { throw e
+        } catch (e: RommBrowseFailure) {
+            diagnostics.record(RommDiagnosticEvent(endpoint, problem = e.problem)); throw e
         } catch (e: RommDownloadFailure) { throw e
         } catch (e: InterruptedException) { throw e
         } catch (e: CancellationException) { throw e
-        } catch (_: PrivateOffline) { throw RommBrowseFailure(RommProblem.PrivateMode)
-        } catch (_: SocketTimeoutException) { throw RommBrowseFailure(RommProblem.Timeout)
-        } catch (_: SSLException) { throw RommBrowseFailure(RommProblem.Tls)
-        } catch (_: IOException) { throw RommBrowseFailure(RommProblem.Network)
-        } catch (_: Exception) { throw RommBrowseFailure(RommProblem.Contract) }
+        } catch (_: PrivateOffline) { fail(endpoint, RommProblem.PrivateMode)
+        } catch (_: SocketTimeoutException) { fail(endpoint, RommProblem.Timeout)
+        } catch (_: SSLException) { fail(endpoint, RommProblem.Tls)
+        } catch (_: SerializationException) { fail(endpoint, RommProblem.Parsing)
+        } catch (_: IOException) { fail(endpoint, RommProblem.Network)
+        } catch (_: Exception) { fail(endpoint, RommProblem.Contract) }
+    }
+
+    private fun fail(endpoint: RommEndpoint, problem: RommProblem): Nothing {
+        diagnostics.record(RommDiagnosticEvent(endpoint, problem = problem))
+        throw RommBrowseFailure(problem)
     }
 
     companion object { const val PAGE_SIZE = 50 }

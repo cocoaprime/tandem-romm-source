@@ -18,6 +18,23 @@ import io.github.zahakj.tandem.romm.localFirstGameSlots
  * Nothing on disk moves: the folder only holds shortcuts.
  */
 object SystemFolders {
+    /** The arranged system/custom folder's actual Back path, shared by the panel button and controller B. */
+    internal fun back(playBack: () -> Unit = { Sounds.back() }) {
+        val open = IconGrid.openFolder ?: return
+        val up = IconGridStore.parentOf(open)
+        if (up != null) {
+            FocusMemory.restore(IconGrid.folderRoute(up.id), "folder:$open")
+            IconGrid.openFolder = up.id
+            playBack()
+        } else {
+            val folder = IconGridStore.folder(open)
+            val homeKey = folder?.system?.let { "s:$it" } ?: "folder:$open"
+            FocusMemory.restore(Route.Home.key, homeKey)
+            IconGrid.openFolder = null
+        }
+        Nav.focusTick++
+    }
+
     /** Every game of [f]'s system not placed in it or in a folder inside it, as tile keys, by name. */
     fun rest(f: HomeFolder): List<String> {
         val id = f.system ?: return emptyList()

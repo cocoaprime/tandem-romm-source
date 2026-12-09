@@ -21,6 +21,7 @@ data class RommDownloadFile(
     @SerialName("md5_hash") val md5: String? = null,
     @SerialName("crc_hash") val crc: String? = null,
     @SerialName("full_path") val fullPath: String? = null,
+    @SerialName("missing_from_fs") val missing: Boolean = false,
 )
 
 @Serializable
@@ -43,6 +44,7 @@ data class RommDownloadManifest(
             ?: throw RommDownloadFailure(RommDownloadProblem.Layout)
         var total = 0L
         val parts = files.map { file ->
+            if (file.missing) throw RommBrowseFailure(RommProblem.Missing)
             if (file.id <= 0 || file.romId != id || file.size < 0 || file.size > size - total)
                 throw RommDownloadFailure(RommDownloadProblem.Changed)
             total += file.size

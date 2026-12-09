@@ -120,14 +120,12 @@ internal object RommSettingsState {
             try {
                 val result = runInterruptible(Dispatchers.IO) {
                     val policy = networkPolicy(snapshot)
-                    RommClient(RommHttpTransport(policy), policy::check).test(snapshot)
+                    val client = RommClient(RommHttpTransport(policy), policy::check)
+                    client.test(snapshot) to client.report
                 }
-                status = when (result) {
-                    is RommResult.Connected -> "Connected · RoMM 5.4.1 · ${result.platforms} platforms"
-                    is RommResult.Failed -> result.problem.message
-                }
+                status = result.second.summary
                 manualResult = true
-                if (result is RommResult.Connected) RommHome.retryConnectionIfFailed()
+                if (result.first is RommResult.Connected) RommHome.retryConnectionIfFailed()
             } catch (e: CancellationException) {
                 status = disconnected()
                 throw e
@@ -198,7 +196,7 @@ fun rommSettings(): SettingSection {
             },
             SettingRow(
                 "RoMM API token", if (config.token.isEmpty()) "Not set" else "Saved securely", Palette.Sky, Glyph.Key,
-                "Use a dedicated Client API Token with platforms.read and roms.read for browsing. The token is encrypted with Android Keystore and excluded from backups. Leave the entry blank to remove it. Changing servers requires a new token.",
+                "In RoMM Administration → Client API Tokens, create a token with only platforms.read and roms.read for browsing and downloads. Paste the complete rmm_ token here. Existing RoMM OAuth access tokens also work until they expire; Tandem does not refresh them. Credentials are encrypted with Android Keystore and excluded from backups. Leave blank to remove. Changing servers requires a new token.",
                 keywords = "romm authentication client api token credentials",
             ) {
                 if (!RommSettingsState.available()) return@SettingRow
@@ -212,7 +210,7 @@ fun rommSettings(): SettingSection {
             },
             SettingRow(
                 "Enable RoMM", "", Palette.Mint, Glyph.Key,
-                "Optional RoMM 5.4.1 library. Enabling it refreshes the library in the background. Configure a server and token first. Private mode keeps Tandem offline.",
+                "Optional RoMM library, reviewed with 5.4.1 and 5.5.2. Enabling it refreshes the library in the background. Configure a server and token first. Private mode keeps Tandem offline.",
                 toggle = config.enabled, keywords = "romm remote server enable disable",
             ) {
                 if (!RommSettingsState.available()) return@SettingRow
@@ -222,7 +220,7 @@ fun rommSettings(): SettingSection {
             SettingRow(
                 "Test RoMM connection", if (privateMode) "Private mode · offline" else if (RommSettingsState.testing || RommSettingsState.manualResult) RommSettingsState.status
                 else RommHome.connectionStatus ?: RommSettingsState.status, Palette.Mint, Glyph.Refresh,
-                "Check the running server's OpenAPI version and platform operation, then make an authenticated read-only platform request. No games are changed. Connected means the last test succeeded; it is not a continuous connection.",
+                "Connection Diagnostics checks the running API, platform access and a page of games separately. It validates JSON, credentials and read permissions, including an empty visible library. The result shows the detected version, platform count and parsed game sample. An empty visible library may reflect user visibility restrictions. Downloads and artwork need separate testing. Safe technical details are available in the TandemRoMM device log.",
                 action = if (RommSettingsState.testing) "Cancel" else "Test", keywords = "romm connect disconnected status error retry",
             ) { if (RommSettingsState.testing) RommSettingsState.cancelTest() else RommSettingsState.test() },
             SettingRow(

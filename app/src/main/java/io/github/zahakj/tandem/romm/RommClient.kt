@@ -1,18 +1,11 @@
 package io.github.zahakj.tandem.romm
 
-import io.github.zahakj.tandem.PrivateOffline
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
-import javax.net.ssl.SSLException
 
 /** Device-only configuration. Never include credentials in diagnostics or user-facing errors. */
 @Serializable
@@ -70,8 +63,8 @@ object RommAddress {
     fun validToken(token: String): Boolean = token.length in 1..4096 && token.all { it.code in 33..126 }
 }
 
-data class RommResponse(val status: Int, val body: String)
-data class RommBinaryResponse(val status: Int, val bytes: ByteArray)
+data class RommResponse(val status: Int, val body: String, val contentType: String? = null)
+data class RommBinaryResponse(val status: Int, val bytes: ByteArray, val contentType: String? = null)
 
 /** Blocking, bounded GET. Only the explicitly configured origin is used; redirects and HTTP caching are disabled. */
 fun interface RommTransport {
@@ -84,7 +77,7 @@ class RommHttpTransport(
 ) : RommTransport {
     override fun get(url: String, bearer: String?): RommResponse {
         val response = bytes(url, bearer, MAX_BYTES, "application/json")
-        return RommResponse(response.status, response.bytes.toString(Charsets.UTF_8))
+        return RommResponse(response.status, response.bytes.toString(Charsets.UTF_8), response.contentType)
     }
 
     /** Also used for bounded cover reads. Callers must validate returned resource paths before requesting them. */
@@ -107,8 +100,10 @@ class RommHttpTransport(
             policy.check()
             val status = connection.responseCode
             policy.check()
+            val type = connection.contentType
+            RommDiagnostics.record(RommDiagnosticEvent(RommDiagnostics.endpoint(url), status, RommDiagnostics.contentType(type)))
             // Do not retain server error bodies: a proxy can echo credentials or private addresses.
-            if (status != 200) return RommBinaryResponse(status, byteArrayOf())
+            if (status != 200) return RommBinaryResponse(status, byteArrayOf(), type)
             val out = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(8192)
@@ -122,7 +117,7 @@ class RommHttpTransport(
                     out.write(buffer, 0, count)
                 }
             }
-            return RommBinaryResponse(status, out.toByteArray())
+            return RommBinaryResponse(status, out.toByteArray(), type)
         } finally {
             connection.disconnect()
         }
@@ -141,8 +136,12 @@ enum class RommProblem(val message: String) {
     Permission("Access denied. The token needs platforms.read permission"),
     LibraryPermission("Access denied. Browsing needs platforms.read and roms.read token permissions"),
     Redirect("Server redirected the request. Enter its final website URL; redirects are blocked"),
-    Unsupported("This integration supports RoMM 5.4.1. Check the server version"),
+    Unsupported("This RoMM API does not provide the capability Tandem needs. Check the server API and proxy configuration"),
     Contract("The server did not return the expected RoMM API. Check the website URL and proxy"),
+    Parsing("Could not parse the RoMM response. Check Connection Diagnostics and server API compatibility"),
+    Missing("This game or file is unavailable, hidden from this user, or no longer on the server"),
+    Request("RoMM rejected the API parameters (422). Check API compatibility"),
+    RateLimit("RoMM is limiting requests (429). Wait and try again"),
     Timeout("Connection timed out. Check the network or Tailscale connection and try again"),
     Tls("TLS verification failed. Check the server certificate and device clock"),
     Network("Could not reach RoMM. Check the network, server URL and Tailscale connection"),
@@ -150,69 +149,65 @@ enum class RommProblem(val message: String) {
 }
 
 sealed interface RommResult {
-    data class Connected(val platforms: Int) : RommResult
+    data class Connected(val platforms: Int, val version: String = "5.4.1", val games: Long? = null) : RommResult
     data class Failed(val problem: RommProblem) : RommResult
 }
 
-/** Explicit connection probe only. No background sync and no writes to the server or local game library. */
-class RommClient(private val transport: RommTransport, private val checkNetwork: () -> Unit) {
-    private val json = Json { ignoreUnknownKeys = true }
+/** Explicit read-only diagnostics. Platform access alone is never reported as a working library. */
+class RommClient(
+    private val transport: RommTransport,
+    private val checkNetwork: () -> Unit,
+    private val diagnostics: RommDiagnosticSink,
+) {
+    constructor(transport: RommTransport, checkNetwork: () -> Unit) : this(transport, checkNetwork, RommDiagnostics)
+
+    var report = RommConnectionReport()
+        private set
 
     fun test(config: RommConfig): RommResult {
-        if (!config.enabled) return RommResult.Failed(RommProblem.Disabled)
-        val server = try { RommNetworkPolicy.server(config) } catch (e: RommBrowseFailure) { return RommResult.Failed(e.problem) }
+        report = RommConnectionReport()
+        val client = RommLibraryClient(config, transport, checkNetwork, diagnostics)
         return try {
-            checkNetwork()
-            // FastAPI publishes the running version and paths here. Never send a token before validating them.
-            val spec = get("$server/openapi.json", null)
-            val root = json.parseToJsonElement(spec) as? JsonObject ?: return failed(RommProblem.Contract)
-            val version = (root["info"] as? JsonObject)?.get("version")?.jsonPrimitive
-            if (version?.isString != true || version.content.removePrefix("v") != "5.4.1") return failed(RommProblem.Unsupported)
-            val paths = root["paths"] as? JsonObject
-            if ((paths?.get("/api/platforms") as? JsonObject)?.get("get") !is JsonObject) return failed(RommProblem.Contract)
-            checkNetwork()
-            val response = get("$server/api/platforms", config.token)
-            val platforms = json.parseToJsonElement(response) as? JsonArray ?: return failed(RommProblem.Contract)
-            // Only fields needed to recognize the verified PlatformSchema. Unknown fields are ignored.
-            for (platform in platforms) {
-                val fields = platform as? JsonObject ?: return failed(RommProblem.Contract)
-                val id = fields["id"]?.jsonPrimitive
-                if (id == null || id.isString || id.content.toLongOrNull() == null || fields["name"]?.jsonPrimitive?.isString != true) return failed(RommProblem.Contract)
-            }
-            checkNetwork()
-            RommResult.Connected(platforms.size)
-        } catch (e: InterruptedException) {
-            throw e
-        } catch (_: PrivateOffline) {
-            failed(RommProblem.PrivateMode)
+            val contract = client.compatibility()
+            report = report.copy(version = contract.version, mode = contract.mode, stage = RommEndpoint.Platforms,
+                downloads = contract.downloads)
+            val platforms = client.platforms()
+            report = report.copy(platforms = platforms.size, stage = RommEndpoint.Games)
+            val page = client.probeGames()
+            report = report.copy(sampledGames = page.items.size, total = page.total, complete = true)
+            RommResult.Connected(platforms.size, contract.version, page.total)
         } catch (e: RommBrowseFailure) {
-            failed(e.problem)
-        } catch (e: ProbeFailure) {
-            failed(e.problem)
-        } catch (_: SocketTimeoutException) {
-            failed(RommProblem.Timeout)
-        } catch (_: SSLException) {
-            failed(RommProblem.Tls)
-        } catch (_: IOException) {
-            failed(RommProblem.Network)
-        } catch (_: Exception) {
-            failed(RommProblem.Contract)
+            report = report.copy(problem = e.problem)
+            RommResult.Failed(e.problem)
         }
     }
+}
 
-    private fun get(url: String, token: String?): String {
-        val response = transport.get(url, token)
-        val problem = when (response.status) {
-            200 -> return response.body
-            401 -> RommProblem.Authentication
-            403 -> RommProblem.Permission
-            in 300..399 -> RommProblem.Redirect
-            404 -> RommProblem.Contract
-            else -> RommProblem.Server
+data class RommConnectionReport(
+    val version: String? = null,
+    val mode: RommCompatibilityMode? = null,
+    val stage: RommEndpoint = RommEndpoint.Schema,
+    val platforms: Int? = null,
+    val sampledGames: Int? = null,
+    val total: Long? = null,
+    val downloads: Boolean = false,
+    val complete: Boolean = false,
+    val problem: RommProblem? = null,
+) {
+    val summary: String get() = buildString {
+        version?.let { append("RoMM $it · ") }
+        platforms?.let { append("$it platforms OK · ") }
+        if (complete) {
+            append("${sampledGames ?: 0} games parsed")
+            total?.let { append(" / $it visible") }
+            if (!downloads) append(" · Download API unavailable")
+        } else {
+            append(when (stage) {
+                RommEndpoint.Schema -> "Server/API check: "
+                RommEndpoint.Platforms -> "Platform access: "
+                else -> "Game access: "
+            })
+            append(problem?.message ?: "Not tested")
         }
-        throw ProbeFailure(problem)
     }
-
-    private fun failed(problem: RommProblem) = RommResult.Failed(problem)
-    private class ProbeFailure(val problem: RommProblem) : IOException(problem.message)
 }

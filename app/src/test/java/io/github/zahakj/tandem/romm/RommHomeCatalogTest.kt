@@ -71,7 +71,9 @@ class RommHomeCatalogTest {
         assertEquals(1, firstPage.nextOffset)
         assertEquals(listOf(game, second), next.games)
         assertNull(next.nextOffset)
-        assertNull(firstPage.append(RommGamePage(listOf(game), 20, 1, 1)).nextOffset)
+        assertEquals(RommProblem.Contract, assertThrows(RommBrowseFailure::class.java) {
+            firstPage.append(RommGamePage(listOf(game), 20, 1, 1))
+        }.problem)
         assertThrows(IllegalArgumentException::class.java) { firstPage.append(RommGamePage(listOf(second), 3, 1, 2)) }
     }
 

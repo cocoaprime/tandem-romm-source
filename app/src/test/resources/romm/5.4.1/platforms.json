@@ -1,0 +1,10 @@
+[
+  {
+    "id": 4,
+    "name": "Synthetic platform",
+    "slug": "gba",
+    "fs_slug": "gba",
+    "rom_count": 1,
+    "custom_name": null
+  }
+]

@@ -68,8 +68,8 @@ class RommLibraryTest {
         assertEquals("File.gba", RommLibraryClient(config, transport) {}.games(4).items.single().title)
     }
 
-    @Test fun unsupportedVersionOrMissingQueryContractReceivesNoToken() {
-        for (response in listOf(spec("5.5.0"), spec(params = "limit,offset"))) {
+    @Test fun missingQueryContractReceivesNoToken() {
+        for (response in listOf(spec(params = "limit,offset"), spec("6.0.0", params = "platform_ids,search_term"))) {
             val transport = Transport(response)
             assertThrows(RommBrowseFailure::class.java) { RommLibraryClient(config, transport) {}.games(4) }
             assertEquals(1, transport.calls.size)
@@ -121,7 +121,7 @@ class RommLibraryTest {
 
     @Test fun malformedOrUnexpectedJsonCannotReplaceValidPages() {
         for (body in listOf("<html>login</html>", "[]", "null", "{}")) {
-            failure(RommProblem.Contract) { RommLibraryClient(config, Transport(spec(), RommResponse(200, body))) {}.games(4) }
+            failure(RommProblem.Parsing) { RommLibraryClient(config, Transport(spec(), RommResponse(200, body))) {}.games(4) }
         }
     }
 
@@ -135,8 +135,9 @@ class RommLibraryTest {
         RommLibraryClient(config, RommTransport { _, _ -> throw InterruptedException() }) {}.platforms()
     }
 
-    @Test fun emptyPagesStopEvenIfTheServerCountChanged() {
-        val result = RommLibraryClient(config, Transport(spec(), page(items = "", total = "100"))) {}.games(4)
+    @Test fun inconsistentEmptyPageIsAnErrorAndADecreasedServerCountCanStillEndPaging() {
+        failure(RommProblem.Contract) { RommLibraryClient(config, Transport(spec(), page(items = "", total = "100"))) {}.games(4) }
+        val result = RommLibraryClient(config, Transport(spec(), page(items = "", offset = 50, total = "20"))) {}.games(4, offset = 50)
         assertNull(result.nextOffset)
     }
 

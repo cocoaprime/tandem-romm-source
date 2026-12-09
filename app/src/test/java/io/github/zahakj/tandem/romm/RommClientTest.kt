@@ -10,8 +10,9 @@ import javax.net.ssl.SSLHandshakeException
 class RommClientTest {
     private val config = RommConfig("https://romm.example.test/library", "synthetic-token", true)
     // A reduced synthetic OpenAPI fixture, matching verified FastAPI info and operation shapes.
-    private fun spec(version: String = "5.4.1") = RommResponse(200, """{"info":{"version":"$version"},"paths":{"/api/platforms":{"get":{}}}}""")
+    private fun spec(version: String = "5.4.1") = RommResponse(200, """{"info":{"version":"$version"},"paths":{"/api/platforms":{"get":{}},"/api/roms":{"get":{"parameters":[{"name":"platform_ids","in":"query"},{"name":"search_term","in":"query"},{"name":"limit","in":"query"},{"name":"offset","in":"query"}]}}}}""")
     private val platforms = RommResponse(200, """[{"id":1,"name":"Synthetic platform","slug":"fixture","fs_slug":"fixture","rom_count":0,"future_field":true}]""")
+    private val emptyGames = RommResponse(200, """{"items":[],"total":0,"limit":50,"offset":0}""")
 
     private class FakeTransport(vararg responses: RommResponse) : RommTransport {
         val calls = mutableListOf<Pair<String, String?>>()
@@ -23,13 +24,14 @@ class RommClientTest {
     }
 
     @Test fun openApiIsAnonymousAndPlatformProbeUsesBearerAndPreservesSubpath() {
-        val transport = FakeTransport(spec(), platforms)
-        assertEquals(RommResult.Connected(1), RommClient(transport) {}.test(config))
-        assertEquals(listOf("${config.server}/openapi.json" to null, "${config.server}/api/platforms" to config.token), transport.calls)
+        val transport = FakeTransport(spec(), platforms, emptyGames)
+        assertEquals(RommResult.Connected(1, games = 0), RommClient(transport) {}.test(config))
+        assertEquals(listOf("${config.server}/openapi.json" to null, "${config.server}/api/platforms" to config.token,
+            "${config.server}/api/roms?limit=50&offset=0" to config.token), transport.calls)
     }
 
     @Test fun emptyPlatformLibraryIsAValidConnection() {
-        assertEquals(RommResult.Connected(0), RommClient(FakeTransport(spec(), RommResponse(200, "[]"))) {}.test(config))
+        assertEquals(RommResult.Connected(0, games = 0), RommClient(FakeTransport(spec(), RommResponse(200, "[]"), emptyGames)) {}.test(config))
     }
 
     @Test fun disabledByDefaultAndNoRequestsUntilEnabled() {
@@ -62,12 +64,13 @@ class RommClientTest {
         assertNull(transport.calls.single().second)
     }
 
-    @Test fun unsupportedVersionsNeverReceiveToken() {
-        for (version in listOf("5.4.0", "5.5.0", "development", "5.4.1-rc1")) {
-            val transport = FakeTransport(spec(version))
-            assertEquals(RommResult.Failed(RommProblem.Unsupported), RommClient(transport) {}.test(config))
-            assertEquals(1, transport.calls.size)
-            assertNull(transport.calls.single().second)
+    @Test fun versionNumbersNeverBlockAnOtherwiseCompatibleApi() {
+        for ((version, diagnostic) in listOf("5.4.0" to "5.4.0", "6.0.0" to "6.0.0", "development" to "unknown", "5.4.1-rc1" to "5.4.1")) {
+            val transport = FakeTransport(spec(version), platforms, emptyGames)
+            assertEquals(RommResult.Connected(1, diagnostic, 0), RommClient(transport) {}.test(config))
+            assertEquals(3, transport.calls.size)
+            assertNull(transport.calls.first().second)
+            assertEquals(config.token, transport.calls.last().second)
         }
     }
 
@@ -93,14 +96,14 @@ class RommClientTest {
     }
 
     @Test fun wrongPathsAndServerFailuresAreUsefulErrors() {
-        for ((code, problem) in listOf(404 to RommProblem.Contract, 429 to RommProblem.Server, 500 to RommProblem.Server, 503 to RommProblem.Server)) {
+        for ((code, problem) in listOf(404 to RommProblem.Contract, 429 to RommProblem.RateLimit, 500 to RommProblem.Server, 503 to RommProblem.Server)) {
             assertEquals(RommResult.Failed(problem), RommClient(FakeTransport(spec(), RommResponse(code, ""))) {}.test(config))
         }
     }
 
     @Test fun invalidJsonAndUnexpectedShapesCannotReportConnected() {
         for (body in listOf("<html>login</html>", "{}", "null", "[{}]", "[{\"id\":\"1\",\"name\":\"bad\"}]", "[{\"id\":1,\"name\":null}]")) {
-            assertEquals(RommResult.Failed(RommProblem.Contract), RommClient(FakeTransport(spec(), RommResponse(200, body))) {}.test(config))
+            assertEquals(RommResult.Failed(RommProblem.Parsing), RommClient(FakeTransport(spec(), RommResponse(200, body))) {}.test(config))
         }
     }
 

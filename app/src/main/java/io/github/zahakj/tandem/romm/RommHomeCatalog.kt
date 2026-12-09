@@ -84,7 +84,8 @@ internal data class RommHomePage(val games: List<RommGameInfo> = emptyList(), va
     fun append(page: RommGamePage): RommHomePage {
         require(page.offset == nextOffset)
         val merged = (games + page.items).distinctBy { it.id }
-        return RommHomePage(merged, page.nextOffset.takeIf { merged.size > games.size })
+        if (page.items.isNotEmpty() && merged.size == games.size) throw RommBrowseFailure(RommProblem.Contract)
+        return RommHomePage(merged, page.nextOffset)
     }
 }
 

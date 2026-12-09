@@ -42,7 +42,7 @@ class RommDownloadApiTest {
     @Test fun missingContentOperationStopsBeforeSendingBearer() {
         val tokens = mutableListOf<String?>()
         val client = RommLibraryClient(config, RommTransport { _, token -> tokens += token; RommResponse(200, spec(false)) }) {}
-        assertEquals(RommProblem.Contract, assertThrows(RommBrowseFailure::class.java) { client.prepareDownload(game) }.problem)
+        assertEquals(RommProblem.Unsupported, assertThrows(RommBrowseFailure::class.java) { client.prepareDownload(game) }.problem)
         assertEquals(listOf<String?>(null), tokens)
     }
 

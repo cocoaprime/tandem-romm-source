@@ -1,0 +1,73 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Synthetic RoMM contract",
+    "version": "5.5.2"
+  },
+  "paths": {
+    "/api/platforms": {
+      "get": {}
+    },
+    "/api/roms": {
+      "get": {
+        "parameters": [
+          {
+            "name": "platform_ids",
+            "in": "query"
+          },
+          {
+            "name": "search_term",
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "name": "with_char_index",
+            "in": "query"
+          },
+          {
+            "name": "with_rom_id_index",
+            "in": "query"
+          },
+          {
+            "name": "with_total",
+            "in": "query"
+          },
+          {
+            "name": "with_files",
+            "in": "query"
+          },
+          {
+            "name": "with_provider_metadata",
+            "in": "query"
+          }
+        ]
+      }
+    },
+    "/api/roms/{id}": {
+      "get": {}
+    },
+    "/api/roms/{id}/content/{file_name}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "file_ids",
+            "in": "query"
+          }
+        ]
+      }
+    },
+    "/api/auth/device/init": {
+      "post": {}
+    },
+    "/api/auth/device/token": {
+      "post": {}
+    }
+  }
+}

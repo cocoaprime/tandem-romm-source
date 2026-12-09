@@ -57,7 +57,6 @@ if (buildPadLink == null) logger.warn("No NDK found: building without the contro
 
 // GitHub release builds can check for updates and offer opt-in automatic installation (Updates.kt).
 // The updater is off unless explicitly enabled with -PselfUpdate=true for a public distribution repository.
-val updateFrom = providers.gradleProperty("updateFrom").orNull?.trim().orEmpty()
 val selfUpdate = providers.gradleProperty("selfUpdate").orNull?.trim()?.lowercase() == "true"
 
 android {
@@ -66,14 +65,14 @@ android {
     buildToolsVersion = "34.0.0"
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "io.github.zahakj.tandem"
         minSdk = 30
         targetSdk = 34
-        versionCode = 22
-        versionName = "0.9.3-preview.1"
+        versionCode = 29
+        versionName = "0.9.5"
         buildConfigField("long", "DISCORD_APP_ID", "${if (withDiscord) discordAppId else "0"}L")
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
-        buildConfigField("String", "UPDATE_FROM", "\"$updateFrom\"")
         manifestPlaceholders["selfUpdate"] = selfUpdate.toString()
         manifestPlaceholders["appLabel"] = "@string/app_name"
         if (withDiscord) {
@@ -166,6 +165,13 @@ kotlin {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
     implementation(composeBom)
+    // Real focus/animation regressions cannot be exercised by JVM-only state assertions.
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    // Uses the public InputManager API on Android 16/17 emulator images.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
