@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,6 +66,8 @@ import kotlin.math.abs
 /** The last highlighted item on each screen or popup, so coming back lands where you were. */
 object FocusMemory {
     private val keys = HashMap<String, String>()
+    /** Explicit navigation returns survive incidental focus while a popup/lazy item is being removed. */
+    private val returning = mutableStateMapOf<String, String>()
     private val orders = HashMap<String, List<String>>()
     /** The last item on each route that isn't [passing], to come back to once a passing item goes away. */
     private val steady = HashMap<String, String>()
@@ -78,13 +81,30 @@ object FocusMemory {
     private val passing = setOf(HomeExtras.RESUME, "now:resume", "now:more")
 
     fun remember(route: String, item: String) {
+        returning.remove(route)
         keys[route] = item
         if (item !in passing) steady[route] = item
     }
     fun get(route: String): String? = keys[route]
 
+    /** Keep the destination authoritative until it really gains focus, even if it must be scrolled into view. */
+    fun restore(route: String, item: String) {
+        remember(route, item)
+        returning[route] = item
+    }
+
+    internal fun returningTo(route: String): String? = returning[route]
+
+    internal fun focused(route: String, item: String, has: Boolean) {
+        // Compose can give focus to the first underlying card when a focused remote tile leaves composition.
+        // That is not a new navigation choice and must not replace a platform return or satisfy movedOn.
+        if (has && returning[route]?.let { it != item } == true) return
+        hold(route, item, has)
+        if (has) remember(route, item)
+    }
+
     /** Forget a popup's last item, so it opens on its first row again. */
-    fun forget(route: String) { keys.remove(route) }
+    fun forget(route: String) { keys.remove(route); returning.remove(route) }
 
     /** The item holding focus on each route, with the [Nav.focusTick] it took it on (see [movedOn]). */
     private val holders = HashMap<String, Pair<String, Int>>()
@@ -99,7 +119,7 @@ object FocusMemory {
      * back into a lazy grid must not take focus from it (the highlight jumped back to the tile the folder opened on).
      */
     fun movedOn(route: String, item: String): Boolean =
-        holders[route]?.let { (held, tick) -> held != item && tick == Nav.focusTick } == true
+        returning[route] != item && holders[route]?.let { (held, tick) -> held != item && tick == Nav.focusTick } == true
 
     /** See the notes at the top of this file. */
     fun resolve(route: String, items: List<String>): String? {
@@ -108,6 +128,8 @@ object FocusMemory {
         if (items.isEmpty()) return null
         val wanted = keys[route] ?: return items.first()
         if (wanted in items) return wanted
+        // The destination was removed/hidden; use the normal surviving-neighbour fallback instead of trapping focus.
+        returning.remove(route)
         val present = items.toHashSet()
         if (wanted in passing) steady[route]?.takeIf { it in present }?.let { keys[route] = it; return it }
         val at = previous?.indexOf(wanted) ?: -1
@@ -124,7 +146,8 @@ object FocusMemory {
 fun rememberFocusTarget(route: String, items: List<String>): String? {
     val layer = LocalLayer.current
     val tick = if (layer is KeptLayer) keptTick(layer) else Nav.focusTick
-    return remember(route, items, tick) { FocusMemory.resolve(route, items) }
+    val returning = FocusMemory.returningTo(route)
+    return remember(route, items, tick, returning) { FocusMemory.resolve(route, items) }
 }
 
 /**
@@ -311,6 +334,8 @@ fun layerActive(): Boolean = layerActive(LocalLayer.current)
 fun Modifier.takesFocus(routeKey: String, itemKey: String, wanted: Boolean): Modifier {
     val kept = LocalLayer.current is KeptLayer
     return takesFocusWhen(routeKey, itemKey, wanted) {
+        // A lazy destination may not be composed yet. Do not let an old fallback win while it scrolls in.
+        FocusMemory.returningTo(routeKey)?.let { return@takesFocusWhen if (it == itemKey) Want.Yes else Want.No }
         // A screen kept composed while hidden (the Settings tiles) is shown again before it recomposes with its new
         // target, so [wanted] is still the one from its last hand back: the Search bar or the first tile took the
         // focus and the tile of the page just left gave up. The item remembered since (Nav.back notes that tile)
@@ -356,7 +381,12 @@ private fun Modifier.takesFocusWhen(routeKey: String, itemKey: String, key: Any?
             // shows at once instead of 70 ms late.
             repeat(12) { i ->
                 if (i == 0) androidx.compose.runtime.withFrameNanos { } else delay(70)
-                if (focused[0] || FocusMemory.movedOn(routeKey, itemKey)) return@collectLatest
+                if (focused[0]) {
+                    // An empty popup may never have taken focus away from the destination.
+                    if (FocusMemory.returningTo(routeKey) == itemKey) FocusMemory.focused(routeKey, itemKey, true)
+                    return@collectLatest
+                }
+                if (FocusMemory.movedOn(routeKey, itemKey)) return@collectLatest
                 when (wanted()) {
                     Want.No -> return@collectLatest
                     Want.Yes -> runCatching { requester.requestFocus() }
@@ -367,8 +397,7 @@ private fun Modifier.takesFocusWhen(routeKey: String, itemKey: String, key: Any?
     return this.focusRequester(requester).onFocusChanged {
         if (focused[0] != it.isFocused) FocusCards.held(view.rootView, focused, it.isFocused)
         focused[0] = it.isFocused
-        FocusMemory.hold(routeKey, itemKey, it.isFocused)
-        if (it.isFocused) FocusMemory.remember(routeKey, itemKey)
+        FocusMemory.focused(routeKey, itemKey, it.isFocused)
         if (it.isFocused && (layer == null || layer is KeptLayer)) TopBarFocus.noted(requester)
     }
 }

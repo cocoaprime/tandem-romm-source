@@ -66,6 +66,19 @@ class UpdatesTest {
         assertEquals(hash, Releases.sumFor("$hash  Tandem-RoMM.apk", result.apkName))
     }
 
+    @Test fun homeFocusStableUpdatesInstalledPreviewTwoWithoutOfferingOlderReleases() {
+        val old = release("romm-0.9.4", apk = "Tandem-RoMM.apk")
+        val preview = release("romm-0.9.5-preview.2", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        val stable = release("romm-0.9.5", apk = "Tandem-RoMM.apk")
+        val feed = "[$old,$preview,$stable]"
+        val next = Releases.latest(feed, "0.9.5-preview.2")!!
+        assertEquals("0.9.5", next.version)
+        assertEquals("Tandem-RoMM.apk", next.apkName)
+        assertEquals(hash, Releases.sumFor("$hash  Tandem-RoMM.apk", next.apkName))
+        assertNull(Releases.latest(feed, "0.9.5"))
+        assertNull(Releases.latest("[$old,$preview]", "0.9.5-preview.2"))
+    }
+
     @Test fun published09PreviewCanAdvanceToStableWithoutOfferingARollback() {
         val preview = release("romm-0.9.0-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
         val stable = release("romm-0.9.0", apk = "Tandem-RoMM.apk")

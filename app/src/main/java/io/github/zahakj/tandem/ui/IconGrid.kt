@@ -2600,15 +2600,7 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
         when {
             IconGrid.moving?.let { it.folder != null && !it.carried } == true -> cancelMove()
             open != null && GridSelect.on(open) -> GridSelect.clear()
-            else -> {
-                val up = open?.let { IconGridStore.parentOf(it) }
-                if (up != null && open != null) {
-                    FocusMemory.remember(IconGrid.folderRoute(up.id), "folder:$open")
-                    IconGrid.openFolder = up.id
-                    Sounds.back()
-                } else IconGrid.openFolder = null
-                Nav.focusTick++
-            }
+            else -> SystemFolders.back()
         }
     }
     // The panel grows out of the folder's tile and shrinks back into it (PanelMorph.kt).

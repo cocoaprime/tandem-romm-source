@@ -4,7 +4,7 @@ package io.github.zahakj.tandem.ui
 internal fun rememberHomeSystemReturn(from: Route?, to: Route, layout: String): Boolean {
     if (to != Route.Home || from !is Route.System || from.folder != null) return false
     val target = LayoutFocus.target(layout, LayoutSpot(system = from.platformId))
-    target.home?.let { FocusMemory.remember(Route.Home.key, it) }
+    target.home?.let { FocusMemory.restore(Route.Home.key, it) }
     // These Home layouts focus a stage; the platform is remembered separately from that stage's focus key.
     // Retain each stage's remembered game/cover while returning to the correct platform group.
     target.group?.let { group ->
