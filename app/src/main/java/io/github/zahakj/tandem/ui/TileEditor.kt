@@ -84,6 +84,10 @@ object TileEditor {
     internal var chosen = false
 
     fun open(key: String, folder: String?) {
+        // A game's tile opens the game's own edit screen, which keeps the tile's shape and places (GameEdit.kt).
+        if (key.startsWith("game:")) io.github.zahakj.tandem.Libraries.byKey(key.removePrefix("game:"))?.let { g ->
+            GameEditor.edit(g, TileMenuTarget(key, folder)); return
+        }
         IconGrid.choosingFolder = false
         IconGrid.folderPage = null
         ActionMenu.choosing = null
@@ -179,7 +183,7 @@ private fun sectionsFor(item: GridItem, spec: MenuSpec?): Map<EditSection, List<
  * Look: the artwork studio's parts (designable tiles: folders, systems, collections, genres), each with a small picture
  * of what it is now, the shape and the corners (every tile), each changed in place where it can be and shown at once.
  */
-private fun lookRows(item: GridItem): List<MenuAction> {
+internal fun lookRows(item: GridItem): List<MenuAction> {
     if (item.kind == TileKind.Widget || item.kind == TileKind.Now) return emptyList()
     val key = item.key
     val designable = FolderLooks.designable(item)
@@ -288,7 +292,7 @@ private fun LogoThumb(item: GridItem, h: Dp) {
 @Composable
 private fun EditorHeader(item: GridItem, sections: List<EditSection>) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlyphChip(Glyph.Wand, Palette.Lavender, 30.dp)
+        GlyphChip(Glyph.Pencil, Palette.Lavender, 30.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(Tx.s(R.string.grid_edit_heading, item.type), style = MaterialTheme.typography.labelMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -336,7 +340,7 @@ private fun sectionColor(s: EditSection): Color = when (s) {
 }
 
 private fun sectionGlyph(s: EditSection): Glyph = when (s) {
-    EditSection.Look -> Glyph.Wand
+    EditSection.Look -> Glyph.Theme
     EditSection.Options -> Glyph.Sparkle
     EditSection.Organize -> Glyph.Folder
 }
@@ -420,7 +424,7 @@ private fun EditorPreview(item: GridItem, modifier: Modifier) {
             Spacer(Modifier.weight(1f).heightIn(min = 14.dp))
             OtherScreen(item, Modifier.width(screenFull * scale))
             Text(
-                Tx.s(R.string.grid_design_other_screen), Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelSmall,
+                ScreenArtUi.screenName(ScreenArtUi.detailsScreen()), Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelSmall,
                 color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

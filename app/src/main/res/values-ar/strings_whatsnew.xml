@@ -62,4 +62,153 @@
     <string name="whatsnew_090_share_title">شاركها، اسمعها، واشعر بها</string>
     <string name="whatsnew_090_share_body">أرسل إطلالتك ملفًا أو رابطًا أو رمز QR، أو خذ واحدة من معرض المجتمع. ثم جرّب نقرات لوحة المفاتيح العميقة في «طقطقة»، واهتزازًا خفيفًا مع كل حركة.</string>
     <string name="whatsnew_090_share_short">المشاركة و«طقطقة»</string>
+
+    <!-- مجموعة 0.10 -->
+    <string name="whatsnew_0100_tagline">اختيارات، ودورة حظ، وترتيب أذكى</string>
+
+    <string name="whatsnew_0100_week_title">هذا الأسبوع، اخترناه لك</string>
+    <string name="whatsnew_0100_week_body">كل يوم اثنين، لوحة ألعاب من مكتبتك أنت، ولكل لعبة سببها: أكمل من حيث توقفت، اقتربت من النهاية، قصيرة تكفيها سهرة. وX يعيد سحب الصف، وY لتقول «ليست لي».</string>
+    <string name="whatsnew_0100_week_short">هذا الأسبوع</string>
+
+    <string name="whatsnew_0100_surprise_title">فاجئني… مع دورة حظ</string>
+    <string name="whatsnew_0100_surprise_body">يدير Select بكرة من الأغلفة تتوقف عند لعبة تلعبها، من اختيارات هذا الأسبوع أولًا. وأيّ زر يوقف البكرة.</string>
+    <string name="whatsnew_0100_surprise_short">فاجئني</string>
+
+    <string name="whatsnew_0100_discs_title">أقراص كثيرة، لعبة واحدة</string>
+    <string name="whatsnew_0100_discs_body">اللعبة الموزّعة على عدة أقراص صارت مربعًا واحدًا. يحتاج محاكيك ملف ‎.m3u؟ الإعدادات › المكتبة والصور تكتبه بجانب الأقراص.</string>
+    <string name="whatsnew_0100_discs_short">متعدد الأقراص</string>
+
+    <string name="whatsnew_0100_smart_title">ترتيب أذكى</string>
+    <string name="whatsnew_0100_smart_body">الأسماء تُرتَّب دون «The»، والمفضّلة قد تأتي أولًا، والمجلدات الذكية تعرف الآن التقييم والمطوّر والناشر ووقت اللعب وآخر لعب، مع «كل القواعد» أو «أي قاعدة».</string>
+    <string name="whatsnew_0100_smart_short">الترتيب والقواعد</string>
+
+    <string name="whatsnew_0100_search_title">بحث مع تصفية</string>
+    <string name="whatsnew_0100_search_body">اضغط للأعلى في البحث لتصفّي بالجهاز والنوع والسنة والتقييم والحالة واللعب والمفضّلة. ودون كتابة شيء تتصفّح بها مكتبتك كلها.</string>
+    <string name="whatsnew_0100_search_short">تصفية البحث</string>
+
+    <string name="whatsnew_0100_ra_title">الإنجازات عن قرب</string>
+    <string name="whatsnew_0100_ra_body">قائمة إنجازات اللعبة كاملة من RetroAchievements، بالتصفية والترتيب وتلميحات اللاعبين، وعلى الشاشة الأخرى أثناء اللعب أيضًا. وألعاب الأقراص تُطابَق الآن بالبصمة.</string>
+    <string name="whatsnew_0100_ra_short">RetroAchievements</string>
+
+    <string name="whatsnew_0100_settings_title">الإعدادات بنظرة واحدة</string>
+    <string name="whatsnew_0100_settings_body">تُفتح الإعدادات على ثمانية مربعات، في كلٍّ منها رسم حيّ صغير لما بداخله. شيء غريب؟ «إرسال تقرير خطأ» يحفظ لك تقريرًا، بلا حاسوب.</string>
+    <string name="whatsnew_0100_settings_short">الإعدادات</string>
+
+    <string name="whatsnew_0100_music_title">موسيقى جديدة دافئة</string>
+    <string name="whatsnew_0100_music_body">ألحان جديدة تتصفّح على أنغامها، هادئة ودافئة كبطانية فوق مكتبتك. ارفع صوتها من الإعدادات › الصوت والموسيقى.</string>
+    <string name="whatsnew_0100_music_short">الموسيقى</string>
+
+    <string name="whatsnew_0110_tagline">أصدقاء جدد بالصدفة</string>
+    <string name="whatsnew_0110_pass_title">يا محاسن الصدف!</string>
+    <string name="whatsnew_0110_pass_body">صادِف جهاز Tandem آخر لتتبادلا البطاقات: شخصيتك وتحيتك ولعبتك المفضلة. عبر البلوتوث فقط، و«صدفة» متوقفة حتى تشغّلها من الإعدادات › اللعب والنظام › صدفة.</string>
+    <string name="whatsnew_0110_pass_short">صدفة</string>
+
+    <string name="whatsnew_0110_plaza_title">الساحة</string>
+    <string name="whatsnew_0110_plaza_body">كل من تصادفهم يلتقون في ساحة بلدة صغيرة: يتمشّون ويتسامرون ويجلسون على المقاعد ويلوّحون لك. لوّح لهم، وتصلهم تلويحتك في الصدفة القادمة.</string>
+    <string name="whatsnew_0110_plaza_short">الساحة</string>
+
+    <string name="whatsnew_0110_me_title">شخصيتك على ذوقك</string>
+    <string name="whatsnew_0110_me_body">في «أنا» تصنع شخصيتك: الوجه والعينان والتسريحات والقبعات والملابس وغيرها، وكلها برسم جديد أظرف. محتار؟ X يختار لك عشوائيًا، وY يتراجع عنه.</string>
+    <string name="whatsnew_0110_me_short">«أنا»</string>
+
+    <string name="whatsnew_0110_grooves_title">ثلاثة إيقاعات جديدة</string>
+    <string name="whatsnew_0110_grooves_body">Plaza وLagoon وTerrace بدل الموسيقى القديمة: إيقاعات خفيفة في الخلفية على الماريمبا والكاليمبا والأوتار، صُنعت داخل Tandem نفسه. اختر ما يحلو لك من الإعدادات › الصوت والموسيقى.</string>
+    <string name="whatsnew_0110_grooves_short">الإيقاعات</string>
+
+    <string name="whatsnew_0110_glyphs_title">لكل إعداد أيقونته</string>
+    <string name="whatsnew_0110_glyphs_body">رئيسية الإعدادات صارت بمربعات أرحب، ثلاثة في كل صف، ولكل إعداد أيقونة صغيرة خاصة به، فتجده من أول نظرة.</string>
+    <string name="whatsnew_0110_glyphs_short">أيقونات الإعدادات</string>
+
+    <string name="whatsnew_0110_switch_title">ألعاب Switch بحفظ واحد</string>
+    <string name="whatsnew_0110_switch_body">اللعبة التي بناها تطبيقا Peanuts كلاهما تعمل الآن في Peanuts Native الرسمي، فهو الذي يُحدَّث دائمًا. وحفظك من التطبيق الآخر ينتقل معها.</string>
+    <string name="whatsnew_0110_switch_short">حفظ Switch</string>
+
+    <string name="whatsnew_0110_steady_title">تحديد أثبت</string>
+    <string name="whatsnew_0110_steady_body">أعِد سحب صف في «هذا الأسبوع» ويبقى التحديد في مكانه. ولم يعد التحديد يُقصّ عند الحواف، وأصلحنا عطلًا كان يُغلق Tandem في النصوص المضبوطة على المقاس.</string>
+    <string name="whatsnew_0110_steady_short">إصلاحات</string>
+
+    <!-- 0.12 -->
+    <string name="whatsnew_0120_tagline">نظرة إلى ما تحت الغطاء</string>
+
+    <string name="whatsnew_0120_monitor_title">الزر الأوسط صار لـ Tandem</string>
+    <string name="whatsnew_0120_monitor_body">يفتح لوحة Tandem فوق أي لعبة: الإطارات التي تصل إلى الشاشة فعلًا، وما يعيق اللعبة، وPip يتفاعل مع الأرقام. الأداء والمروحة والسطوع والصوت بجانبها مباشرة. اضغطه مطوّلًا لتطفئ الشاشة السفلية.</string>
+    <string name="whatsnew_0120_monitor_short">المراقب</string>
+
+    <string name="whatsnew_0120_system_title">الذاكرة والتخزين</string>
+    <string name="whatsnew_0120_system_body">تطبيق النظام يريك كل تطبيق يعمل الآن وما يملأ مساحتك. أغلق ما لا تحتاجه، واعثر على الملفات الكبيرة وذاكرة التخزين المؤقت القديمة، ووفّر المساحة.</string>
+    <string name="whatsnew_0120_system_short">النظام</string>
+
+    <string name="whatsnew_0120_radios_title">الاتصال بلمحة</string>
+    <string name="whatsnew_0120_radios_body">يصير Wi-Fi والبلوتوث أخضرين حين يتصلان ورماديين حين لا يتصلان. اضغط A مطوّلًا على مربع لترى ما حولك: صف واحد لكل شبكة، الأقوى أولًا، مع بحث و«الترتيب والتصفية». واتصل أو اقترن من هناك مباشرة.</string>
+    <string name="whatsnew_0120_radios_short">Wi-Fi والبلوتوث</string>
+
+    <string name="whatsnew_0120_findart_title">اجلب الصور، بوضوح أكبر</string>
+    <string name="whatsnew_0120_findart_body">تبدأ شاشة تعديل اللعبة بـ«اجلب الصور»: يسأل مصادرك عن الغلاف والصورة البارزة والشعار، ويخبرك بما وجد. والصور تصل الآن كبيرة بما يكفي لتبقى واضحة على الشاشتين.</string>
+    <string name="whatsnew_0120_findart_short">اجلب الصور</string>
+
+    <string name="whatsnew_0120_keys_title">مفاتيح الصور بضغطة</string>
+    <string name="whatsnew_0120_keys_body">«احصل على مفتاح» يفتح صفحة المصدر في المتصفح. انسخ مفتاحك وارجع، و«استخدم المفتاح المنسوخ» يضعه في مكانه. ويجرّبه Tandem فورًا.</string>
+    <string name="whatsnew_0120_keys_short">مفاتيح الصور</string>
+
+    <string name="whatsnew_0120_switch_title">حزم Switch صارت ألعابًا</string>
+    <string name="whatsnew_0120_switch_body">اللعبة التي يحفظها Peanuts Native حزمةَ ‎.nup فقط تظهر الآن في مكتبتك وتعمل برقم تعريفها. واللعبة التي عندك منها نسخة وحزمة معًا تظهر مرة واحدة.</string>
+    <string name="whatsnew_0120_switch_short">حزم Switch</string>
+
+    <string name="whatsnew_0120_icon_title">Pip عن قرب</string>
+    <string name="whatsnew_0120_icon_body">لـ Tandem أيقونة جديدة: وجه Pip عن قرب. تناسب أي شكل يقصّ به المشغّل أيقوناته، وتأخذ لون سمتك حين تكون الأيقونات المنسّقة مع السمة مفعّلة.</string>
+    <string name="whatsnew_0120_icon_short">أيقونة جديدة</string>
+
+    <!-- 0.13 -->
+    <string name="whatsnew_0130_tagline">ألعابك في أبهى حُللها</string>
+
+    <string name="whatsnew_0130_covers_title">لكل مكان صورته</string>
+    <string name="whatsnew_0130_covers_body">في الشبكة والدوّار و«تحت الأضواء» والرف وبطاقة Y، يعرض كل مكان أنسب صورة للعبة نفسها، مقصوصةً لتملأه، دون أن تُكبَّر حتى تفقد وضوحها. والصورة الصغيرة تظهر كاملة فوق نسخة ضبابية منها. وداعًا لأشرطة العلب المرسومة، وصور علب Switch 2 الممسوحة ضوئيًا صارت تملأ بطاقتها.</string>
+    <string name="whatsnew_0130_covers_short">الأغلفة</string>
+
+    <string name="whatsnew_0130_console_title">الكونسول بوجه جديد</string>
+    <string name="whatsnew_0130_console_body">التبويبات في الأعلى: تابِع اللعب، والمنصّات، والمجموعات، وتتنقّل بينها بزرَّي L1 وR1. واللعبة المحدّدة تظهر كبيرة فوق صورتها البارزة مع تفاصيلها وحكايتها، ولكل تبويب صف واحد. اضغط A على منصّة فيتحوّل الكونسول إلى عالمها: بلونها وصورها وتبويباتها الخاصة. وB يعيدك.</string>
+    <string name="whatsnew_0130_console_short">الكونسول</string>
+
+    <string name="whatsnew_0130_carousel_title">الدوّار صار سينما</string>
+    <string name="whatsnew_0130_carousel_body">لعبة واحدة في كل مرة: صورتها تملأ الشاشة، وعلبتها في الوسط. بزرَّي L1 وR1 تنتقل إلى البكرة التالية (الأحدث، كل الألعاب، كل منصّة، كل مجموعة)، وX يقلب العلبة لتقرأ ظهرها: الحكاية والتفاصيل ولقطات الشاشة وإحصاءات اللعب.</string>
+    <string name="whatsnew_0130_carousel_short">الدوّار</string>
+
+    <string name="whatsnew_0130_library_title">المكتبة بدل القائمة</string>
+    <string name="whatsnew_0130_library_body">كل ألعابك في قائمة واحدة متراصّة، مع تصفية سريعة بالمنصّة والنوع والعقد والتقييم والحالة واللعب والمفضّلة. L1 وR1 يغيّران الترتيب، وL2 وR2 يقفزان بين الحروف، وX يبحث فيما هو معروض. وبجانبها صورة اللعبة المحدّدة وتفاصيلها وحكايتها وإحصاءات لعبها.</string>
+    <string name="whatsnew_0130_library_short">المكتبة</string>
+
+    <string name="whatsnew_0130_spotlight_title">تحت الأضواء وعلى المسرح</string>
+    <string name="whatsnew_0130_spotlight_body">في «تحت الأضواء» صارت أغلفة السلسلة كبيرة بأسمائها كاملة، والشعار والوسوم والحكاية والتفاصيل وإحصاءات اللعب تستقر على صورة اللعبة نفسها. وعلى «المسرح» يبحث X عن لعبة في الصفحة: اكتب بضعة أحرف، وA يوصلك إليها في الصف.</string>
+    <string name="whatsnew_0130_spotlight_short">الأضواء والمسرح</string>
+
+    <string name="whatsnew_0130_shortcut_title">المراقب بأي زر</string>
+    <string name="whatsnew_0130_shortcut_body">الإعدادات › الشاشتان › مراقب Tandem › طريقة فتح المراقب: الزر الأوسط في Thor، أو أي زر تختاره، بضغطة أو ضغطتين أو ضغطة مطوّلة. ومع الضغطتين تمرّ الضغطة الأولى إلى اللعبة كعادتها. والأجهزة التي لا زر أوسط فيها، مثل Retroid Pocket، تستطيع فتحه الآن.</string>
+    <string name="whatsnew_0130_shortcut_short">زر المراقب</string>
+
+    <string name="whatsnew_0130_calm_title">مراقب أهدأ بالًا</string>
+    <string name="whatsnew_0130_calm_body">الهدف هو إيقاع اللعبة نفسها: إن كانت تجري بـ 60 إطارًا في الثانية ثم هبطت إلى 25، فستقرأ «25 من 60، متأخر». ولا يبدّل بيب وجهه إلا نادرًا، ولسبب يدوم: المزاج يثبت 4 ثوانٍ قبل أن يُحتسب، والوجه يبقى 9 ثوانٍ على الأقل. ومؤشر الإطارات صار في الشريط العلوي للشاشة السفلية نفسها، بجانب البطارية، لا في نافذة تطفو فوقها.</string>
+    <string name="whatsnew_0130_calm_short">مراقب أهدأ</string>
+    <!-- 0.14 -->
+    <string name="whatsnew_0140_tagline">كل ما تحتاجه بجوار لعبتك</string>
+    <string name="whatsnew_0140_companion_title">الرفيق بحُلّة جديدة</string>
+    <string name="whatsnew_0140_companion_body">تبويبان على الشاشة السفلية وأنت تلعب: «اللعبة» و«الرفيق». في الرفيق تجد المراقب ولقطاتك وملاحظاتك، وصفًّا لتطبيقاتك القليلة المفضّلة، و«أغلق اللعبة» في أعلاه، وبيب يلعب معك.</string>
+    <string name="whatsnew_0140_companion_short">الرفيق</string>
+    <string name="whatsnew_0140_middle_title">زر واحد وأرقام صادقة</string>
+    <string name="whatsnew_0140_middle_body">ضغطة على الزر الأوسط (AYN Thor)، أو على الزر الذي تختاره للمراقب، تبدّل بين شاشة اللعبة السفلية والرفيق، وفي Thor تُعتّم الضغطة المطوّلة الشاشة. والمراقب صار يقرأ كل المحاكيات، حتى GameNative، والإطار الذي يُعرض مرتين يُحسب مرة واحدة.</string>
+    <string name="whatsnew_0140_middle_short">الزر الأوسط</string>
+    <string name="whatsnew_0140_handbook_title">الدليل بين يديك</string>
+    <string name="whatsnew_0140_handbook_body">الدليل كاملًا على جهازك، تتصفّحه بأزرار التحكم ولا يحتاج إلى إنترنت. تجده في الشريط، وY على أي إعداد («اعرف المزيد») يفتحه عند سطره بالضبط.</string>
+    <string name="whatsnew_0140_handbook_short">الدليل</string>
+    <string name="whatsnew_0140_console_title">كما تركتها تمامًا</string>
+    <string name="whatsnew_0140_console_body">ارجع إلى Tandem ولعبتك ما زالت تعمل، فيستقبلك الكونسول عندها حيّة: «قيد اللعب الآن» والوقت يجري، وA للاستئناف وY لإغلاقها في الواجهة نفسها.</string>
+    <string name="whatsnew_0140_console_short">ما زالت تعمل</string>
+    <string name="whatsnew_0140_story_title">حكايات تنساب وحدها</string>
+    <string name="whatsnew_0140_story_body">توقّف عند لعبة، فتنساب حكايتها الطويلة على مهل حتى آخرها ثم تعود. وشارة «تابع القراءة» تخبرك أن للحكاية بقية، وR3 أو لمسة عليها تعرضها كاملة في كل تخطيط.</string>
+    <string name="whatsnew_0140_story_short">الحكايات الطويلة</string>
+    <string name="whatsnew_0140_art_title">كل صورها في مكان واحد</string>
+    <string name="whatsnew_0140_art_body">«تعديل اللعبة › الصور» يجمع صور اللعبة وشاشتيها معًا. اختر صورة لكل شاشة أو دع Tandem يختار، فتظهر في كل مكان على الفور.</string>
+    <string name="whatsnew_0140_art_short">الصور</string>
+    <string name="whatsnew_0140_ps4_title">أهلًا بـ PS4</string>
+    <string name="whatsnew_0140_ps4_body">منصّة PlayStation 4 جديدة تعمل مع Bachata S4: ملف اختصار صغير لكل لعبة، وتفاصيلها من ScreenScraper.</string>
+    <string name="whatsnew_0140_ps4_short">PS4</string>
 </resources>

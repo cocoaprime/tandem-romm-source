@@ -21,10 +21,27 @@ class HomePositionTest {
     }
 
     @After fun restore() {
+        ConsoleWorld.reset()
         FolderPopup.close()
         IconGrid.openFolder = previousIconFolder
         Nav.route = previousRoute
         previousHome?.let { FocusMemory.remember(Route.Home.key, it) } ?: FocusMemory.forget(Route.Home.key)
+    }
+
+    @Test fun leavingAConsoleWorldRestoresTheSystemDespiteIncidentalGameFocus() {
+        ConsoleWorld.enter("gba")
+        ConsoleWorld.leave()
+        FocusMemory.focused(Route.Home.key, "c:last-played", true)
+        assertNull(ConsoleWorld.system)
+        assertEquals("s:gba", FocusMemory.get(Route.Home.key))
+        assertEquals("s:gba", FocusMemory.returningTo(Route.Home.key))
+    }
+
+    @Test fun returningFromTheWorldsPlainPageDoesNotLeaveAnUnreachableSystemTarget() {
+        ConsoleWorld.enter("gba")
+        assertTrue(rememberHomeSystemReturn(Route.System("gba"), Route.Home, "console"))
+        assertNull(ConsoleWorld.system)
+        assertEquals("s:gba", FocusMemory.get(Route.Home.key))
     }
 
     @Test fun remoteGameReturnsToItsPlatformInsteadOfTheFirstHomeTile() {

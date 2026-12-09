@@ -74,6 +74,12 @@ data class GameMeta(
     /** A manual or guide chosen by hand (Manuals.kt): a file path. Null reads the one found by name in ROMs/manuals. */
     val manual: String? = null,
     val rommOrigin: RommInstallOrigin? = null,
+    /**
+     * The picture pinned behind the game on the top screen, and on the bottom screen (the game's edit screen, Art ›
+     * Screen backgrounds): a file path. Null is Auto (ArtPick chooses); a pin that has gone missing is Auto again.
+     */
+    val topArt: String? = null,
+    val bottomArt: String? = null,
 )
 
 /** HowLongToBeat's averages, in seconds; 0 when nobody has logged that one yet. */
@@ -133,6 +139,10 @@ data class Settings(
     val whatsNewSeen: String? = null,
     /** Show What's new by itself on the first start of a new version (Settings › Play & system › Show what's new). */
     val whatsNew: Boolean = true,
+    /** How the quick panel's Wi-Fi list is sorted and filtered (RadioLists.kt), as last chosen in it. */
+    val wifiList: io.github.zahakj.tandem.RadioListPrefs = io.github.zahakj.tandem.RadioListPrefs(),
+    /** The same for the Bluetooth list. */
+    val btList: io.github.zahakj.tandem.RadioListPrefs = io.github.zahakj.tandem.RadioListPrefs(),
 )
 
 /** The settings Battery saver changes, as they were before it went on. */
@@ -194,11 +204,14 @@ object Store {
     }
 
     /**
-     * Calm became the default soundtrack after Meadow Tales: a setup that got past the welcome without choosing one
-     * keeps Meadow Tales. A new one is given Calm for good when its welcome finishes (Welcome.finish).
+     * The built-in soundtracks are Plaza and its two sisters now; the older ones (Calm, Meadow Tales) are gone. A
+     * setup that names one of those, picked or not, or any id Tandem doesn't know, forgets it (and that it was picked),
+     * so it follows the default to Plaza. Plaza, Lagoon and Terrace stay as they are.
      */
-    internal fun keepSoundtrack(s: Settings): Settings =
-        if (s.welcomeDone && s.look.soundtrack == null) s.copy(look = s.look.copy(soundtrack = "meadow")) else s
+    internal fun keepSoundtrack(s: Settings): Settings {
+        val id = s.look.soundtrack ?: return s
+        return if (id in io.github.zahakj.tandem.audio.Tracks.ids) s else s.copy(look = s.look.copy(soundtrack = null, soundtrackPicked = false))
+    }
 
     /** Shared "nothing known" value, so looking up a game without details doesn't allocate. */
     private val NoMeta = GameMeta()

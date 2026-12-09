@@ -145,7 +145,7 @@ val Nunito = FontFamily(nunito(400), nunito(600), nunito(700), nunito(800), nuni
  * Latin game title or file name in an Arabic row would hug the left of its slot while the row runs from the right.
  * Text centred or aligned on purpose says so itself and keeps that. Left to right adds nothing.
  */
-private fun tandemTypography(locales: androidx.compose.ui.text.intl.LocaleList, rtl: Boolean) = Typography().let { t ->
+internal fun tandemTypography(locales: androidx.compose.ui.text.intl.LocaleList, rtl: Boolean) = Typography().let { t ->
     // Japanese breaks a line between phrases (Android 13+), not between any two characters: 「見た目と / 雰囲気」, never
     // 「見た目と雰囲 / 気」. Other languages keep Compose's own breaking.
     val ja = locales.firstOrNull()?.language == "ja"
@@ -171,8 +171,12 @@ private fun tandemTypography(locales: androidx.compose.ui.text.intl.LocaleList, 
 /** True inside a [SwapStage], whose wallpaper sits behind the content. */
 val LocalOnStage = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/**
+ * Tandem's colours, type and direction for [content], on the theme's ground filling the window; [bare] leaves the ground
+ * out and the size to the content (a small window of its own, such as the capture notice: CaptureNotice.kt).
+ */
 @Composable
-fun TandemTheme(content: @Composable () -> Unit) {
+fun TandemTheme(bare: Boolean = false, content: @Composable () -> Unit) {
     val t = Themes.live
     val scheme = if (t.dark) {
         darkColorScheme(
@@ -200,7 +204,8 @@ fun TandemTheme(content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = scheme, typography = typography) {
             // On a screen stage the wallpaper (picture, video or drawn backdrop) is already behind everything, so the
             // theme only sets colours and type; painting its background here would cover the wallpaper.
-            Surface(Modifier.fillMaxSize(), color = if (LocalOnStage.current) Color.Transparent else t.background, contentColor = t.text) {
+            if (bare) CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides t.text) { content() }
+            else Surface(Modifier.fillMaxSize(), color = if (LocalOnStage.current) Color.Transparent else t.background, contentColor = t.text) {
                 content()
             }
         }
@@ -253,8 +258,8 @@ fun Pip(size: Dp, modifier: Modifier = Modifier, mood: Int = 0, bounce: Boolean 
         val rnd = java.util.Random()
         kotlinx.coroutines.delay(400L + rnd.nextInt(2200))
         while (true) {
-            // After a long idle Pip rests with its eyes open, until the next input.
-            if (Ambient.resting) androidx.compose.runtime.snapshotFlow { Ambient.resting }.first { !it }
+            // Once Tandem has settled (half a minute idle) Pip rests with its eyes open, until the next input.
+            if (Ambient.settled) androidx.compose.runtime.snapshotFlow { Ambient.settled }.first { !it }
             val times = if (rnd.nextInt(5) == 0) 2 else 1
             kotlinx.coroutines.withContext(AmbientFrames) {
                 repeat(times) { i ->
@@ -368,6 +373,17 @@ val FocusPadding = 12.dp
  * first highlighting it, and a long press highlights it and presses Y. A control acts on the first tap and takes
  * the focus with it. [onLongPress] gives any card its own long press instead (an entry's replaces the Y press).
  */
+/**
+ * The start padding of a highlightable row (a FocusCard, a menu or lift row) in front of its leading icon: the
+ * highlight ring's own thickness (it is drawn inside the card, and the theme sets how thick) plus room to breathe,
+ * so a highlighted row's icon never touches its outline, on any theme. Every row with a leading icon uses it.
+ */
+val rowIconInset: Dp
+    @Composable get() = Themes.live.highlightThickness.coerceAtLeast(2f).dp + RowIconBreathing
+
+/** The room between the highlight ring's inner edge and a row's leading icon. */
+private val RowIconBreathing = 10.dp
+
 @Composable
 fun FocusCard(
     modifier: Modifier = Modifier,
@@ -419,6 +435,8 @@ fun FocusCard(
     val shine = remember { Animatable(1f) }
     LaunchedEffect(focused) {
         if (focused && theme.animation != AnimationStyle.Off) { shine.snapTo(0f); shine.animateTo(1f, tween(650, delayMillis = 60, easing = FastOutSlowInEasing)) }
+        // Left mid-sweep (a quick pass over a row of keys): the band must not stay frozen on the card.
+        else shine.snapTo(1f)
     }
     val style = theme.highlight
     // The Pulse highlight breathes on the shared ambient clock (calmer once idle), read only in the draw lambda.

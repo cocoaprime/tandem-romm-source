@@ -38,7 +38,7 @@ class Deck(val version: String, @StringRes val tagline: Int, val slides: List<Sl
 
 object Decks {
     /** Every deck, oldest first. A new minor version adds its own at the end. */
-    val all: List<Deck> by lazy { listOf(deck090) }
+    val all: List<Deck> by lazy { listOf(deck090, deck0100, deck0110, deck0120, deck0130, deck0140) }
 
     val versions: List<String> get() = all.map { it.version }
 
@@ -57,5 +57,92 @@ private val deck090 = Deck(
         Slide("art", R.string.whatsnew_090_art_title, R.string.whatsnew_090_art_body, R.string.whatsnew_090_art_short, Glyph.Image, Tint.Peach, 1) { ArtVisual() },
         Slide("library", R.string.whatsnew_090_library_title, R.string.whatsnew_090_library_body, R.string.whatsnew_090_library_short, Glyph.Gamepad, Tint.Sky, 0) { LibraryVisual() },
         Slide("share", R.string.whatsnew_090_share_title, R.string.whatsnew_090_share_body, R.string.whatsnew_090_share_short, Glyph.Heart, Tint.Lavender, 1) { ShareVisual() },
+    ),
+)
+
+/**
+ * 0.10: This week, Surprise me's reel, multi-disc games, smarter sorting and rules, search filters, RetroAchievements
+ * up close, the Settings home, and Plaza, the new soundtrack, last (an equaliser, notes and
+ * Pip). Pictures in Visuals010.kt.
+ */
+private val deck0100 = Deck(
+    "0.10.0", R.string.whatsnew_0100_tagline,
+    listOf(
+        Slide("week", R.string.whatsnew_0100_week_title, R.string.whatsnew_0100_week_body, R.string.whatsnew_0100_week_short, Glyph.Star, Tint.Butter, 1) { WeekVisual() },
+        Slide("surprise", R.string.whatsnew_0100_surprise_title, R.string.whatsnew_0100_surprise_body, R.string.whatsnew_0100_surprise_short, Glyph.Sparkle, Tint.Peach, 1) { SurpriseVisual() },
+        Slide("discs", R.string.whatsnew_0100_discs_title, R.string.whatsnew_0100_discs_body, R.string.whatsnew_0100_discs_short, Glyph.Layers, Tint.Sky, 0) { DiscsVisual() },
+        Slide("smart", R.string.whatsnew_0100_smart_title, R.string.whatsnew_0100_smart_body, R.string.whatsnew_0100_smart_short, Glyph.Sort, Tint.Lavender, 0) { SmartVisual() },
+        Slide("search", R.string.whatsnew_0100_search_title, R.string.whatsnew_0100_search_body, R.string.whatsnew_0100_search_short, Glyph.Search, Tint.Mint, 0) { SearchVisual() },
+        Slide("ra", R.string.whatsnew_0100_ra_title, R.string.whatsnew_0100_ra_body, R.string.whatsnew_0100_ra_short, Glyph.Trophy, Tint.Butter, 1) { AchievementsVisual() },
+        Slide("settings", R.string.whatsnew_0100_settings_title, R.string.whatsnew_0100_settings_body, R.string.whatsnew_0100_settings_short, Glyph.Grid, Tint.Peach, 0) { SettingsVisual() },
+        Slide("music", R.string.whatsnew_0100_music_title, R.string.whatsnew_0100_music_body, R.string.whatsnew_0100_music_short, Glyph.Music, Tint.Lavender, 1) { MusicVisual() },
+    ),
+)
+
+/**
+ * 0.11: Bump, the Plaza, Me, three new grooves, a glyph for every setting, Switch saves that follow, and a steadier
+ * highlight (the quieter fixes, grouped). Pictures in Visuals011.kt.
+ */
+private val deck0110 = Deck(
+    "0.11.0", R.string.whatsnew_0110_tagline,
+    listOf(
+        Slide("pass", R.string.whatsnew_0110_pass_title, R.string.whatsnew_0110_pass_body, R.string.whatsnew_0110_pass_short, Glyph.Bump, Tint.Peach, 1) { PassVisual() },
+        Slide("plaza", R.string.whatsnew_0110_plaza_title, R.string.whatsnew_0110_plaza_body, R.string.whatsnew_0110_plaza_short, Glyph.Fountain, Tint.Mint, 1) { PlazaVisual() },
+        Slide("me", R.string.whatsnew_0110_me_title, R.string.whatsnew_0110_me_body, R.string.whatsnew_0110_me_short, Glyph.FacePencil, Tint.Butter, 1) { MeVisual() },
+        Slide("grooves", R.string.whatsnew_0110_grooves_title, R.string.whatsnew_0110_grooves_body, R.string.whatsnew_0110_grooves_short, Glyph.Music, Tint.Lavender, 0) { GroovesVisual() },
+        Slide("glyphs", R.string.whatsnew_0110_glyphs_title, R.string.whatsnew_0110_glyphs_body, R.string.whatsnew_0110_glyphs_short, Glyph.Shapes, Tint.Sky, 0) { GlyphsVisual() },
+        Slide("switch", R.string.whatsnew_0110_switch_title, R.string.whatsnew_0110_switch_body, R.string.whatsnew_0110_switch_short, Glyph.Save, Tint.Peach, 0) { SwitchVisual() },
+        Slide("steady", R.string.whatsnew_0110_steady_title, R.string.whatsnew_0110_steady_body, R.string.whatsnew_0110_steady_short, Glyph.Highlight, Tint.Mint, 0) { SteadyVisual() },
+    ),
+)
+
+/**
+ * 0.12: Tandem Monitor, the System app, Wi-Fi and Bluetooth at a glance, Find art, art keys in one press, and Switch
+ * games kept as Peanuts packages, and the new icon, Pip up close. Pictures in Visuals012.kt.
+ */
+private val deck0120 = Deck(
+    "0.12.0", R.string.whatsnew_0120_tagline,
+    listOf(
+        Slide("monitor", R.string.whatsnew_0120_monitor_title, R.string.whatsnew_0120_monitor_body, R.string.whatsnew_0120_monitor_short, Glyph.Gauge, Tint.Mint, 1) { MonitorVisual() },
+        Slide("system", R.string.whatsnew_0120_system_title, R.string.whatsnew_0120_system_body, R.string.whatsnew_0120_system_short, Glyph.Memory, Tint.Lavender, 0) { SystemVisual() },
+        Slide("radios", R.string.whatsnew_0120_radios_title, R.string.whatsnew_0120_radios_body, R.string.whatsnew_0120_radios_short, Glyph.Wifi, Tint.Sky, 1) { RadiosVisual() },
+        Slide("findart", R.string.whatsnew_0120_findart_title, R.string.whatsnew_0120_findart_body, R.string.whatsnew_0120_findart_short, Glyph.FetchArt, Tint.Peach, 1) { FindArtVisual() },
+        Slide("keys", R.string.whatsnew_0120_keys_title, R.string.whatsnew_0120_keys_body, R.string.whatsnew_0120_keys_short, Glyph.Key, Tint.Butter, 0) { KeysVisual() },
+        Slide("switch", R.string.whatsnew_0120_switch_title, R.string.whatsnew_0120_switch_body, R.string.whatsnew_0120_switch_short, Glyph.Cartridge, Tint.Mint, 0) { SwitchPackagesVisual() },
+        Slide("icon", R.string.whatsnew_0120_icon_title, R.string.whatsnew_0120_icon_body, R.string.whatsnew_0120_icon_short, Glyph.Sparkle, Tint.Lavender, 1) { IconVisual() },
+    ),
+)
+
+/**
+ * 0.13: one rule for every cover, Console redrawn, Carousel as a cinema, Library in place of List, Spotlight and Stage,
+ * the Monitor on any button, and a calmer Monitor. Pictures in Visuals013.kt.
+ */
+private val deck0130 = Deck(
+    "0.13.0", R.string.whatsnew_0130_tagline,
+    listOf(
+        Slide("covers", R.string.whatsnew_0130_covers_title, R.string.whatsnew_0130_covers_body, R.string.whatsnew_0130_covers_short, Glyph.Covers, Tint.Peach, 1) { CoversVisual() },
+        Slide("console", R.string.whatsnew_0130_console_title, R.string.whatsnew_0130_console_body, R.string.whatsnew_0130_console_short, Glyph.Tiles, Tint.Lavender, 1) { ConsoleVisual() },
+        Slide("carousel", R.string.whatsnew_0130_carousel_title, R.string.whatsnew_0130_carousel_body, R.string.whatsnew_0130_carousel_short, Glyph.Film, Tint.Sky, 1) { CarouselVisual() },
+        Slide("library", R.string.whatsnew_0130_library_title, R.string.whatsnew_0130_library_body, R.string.whatsnew_0130_library_short, Glyph.Rows, Tint.Mint, 0) { LibraryListVisual() },
+        Slide("spotlight", R.string.whatsnew_0130_spotlight_title, R.string.whatsnew_0130_spotlight_body, R.string.whatsnew_0130_spotlight_short, Glyph.Stage, Tint.Butter, 1) { SpotlightVisual() },
+        Slide("shortcut", R.string.whatsnew_0130_shortcut_title, R.string.whatsnew_0130_shortcut_body, R.string.whatsnew_0130_shortcut_short, Glyph.HoldButton, Tint.Peach, 0) { ShortcutVisual() },
+        Slide("calm", R.string.whatsnew_0130_calm_title, R.string.whatsnew_0130_calm_body, R.string.whatsnew_0130_calm_short, Glyph.Gauge, Tint.Mint, 0) { CalmVisual() },
+    ),
+)
+
+/**
+ * 0.14: the companion redrawn, the middle button and honest frames, the Handbook, Console greeting a running game,
+ * long stories that scroll, one place for a game's art, and the PS4. Pictures in Visuals014.kt.
+ */
+private val deck0140 = Deck(
+    "0.14.0", R.string.whatsnew_0140_tagline,
+    listOf(
+        Slide("companion", R.string.whatsnew_0140_companion_title, R.string.whatsnew_0140_companion_body, R.string.whatsnew_0140_companion_short, Glyph.Pip, Tint.Peach, 1) { CompanionVisual() },
+        Slide("middle", R.string.whatsnew_0140_middle_title, R.string.whatsnew_0140_middle_body, R.string.whatsnew_0140_middle_short, Glyph.Swap, Tint.Mint, 1) { MiddleVisual() },
+        Slide("handbook", R.string.whatsnew_0140_handbook_title, R.string.whatsnew_0140_handbook_body, R.string.whatsnew_0140_handbook_short, Glyph.Handbook, Tint.Lavender, 1) { HandbookVisual() },
+        Slide("console", R.string.whatsnew_0140_console_title, R.string.whatsnew_0140_console_body, R.string.whatsnew_0140_console_short, Glyph.Resume, Tint.Sky, 0) { ConsoleRunningVisual() },
+        Slide("story", R.string.whatsnew_0140_story_title, R.string.whatsnew_0140_story_body, R.string.whatsnew_0140_story_short, Glyph.Scroll, Tint.Butter, 0) { StoryVisual() },
+        Slide("art", R.string.whatsnew_0140_art_title, R.string.whatsnew_0140_art_body, R.string.whatsnew_0140_art_short, Glyph.Screens, Tint.Peach, 0) { ScreenArtVisual() },
+        Slide("ps4", R.string.whatsnew_0140_ps4_title, R.string.whatsnew_0140_ps4_body, R.string.whatsnew_0140_ps4_short, Glyph.Disc, Tint.Lavender, 1) { Ps4Visual() },
     ),
 )

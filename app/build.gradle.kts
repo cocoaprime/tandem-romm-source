@@ -1,4 +1,6 @@
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     id("com.android.application")
@@ -27,10 +29,26 @@ fun newestInSdk(what: String): String? {
         ?.maxWithOrNull { a, b -> parts(a).zip(parts(b)).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
 }
 
+// Screenshots without a device (`-Ptandem.shots`, see docs/guide/building.md): Robolectric draws a screen at the
+// Thor's top-screen size into PNGs. Off by default, so ordinary builds and tests fetch and run nothing more.
+val shots = providers.gradleProperty("tandem.shots").isPresent
+
 val discordNdk = if (discordAar != null) newestInSdk("ndk") else null
 val withDiscord = discordAar != null && discordAppId != null && discordNdk != null
 if (discordAar != null && !withDiscord) {
     logger.warn("Discord SDK found but " + (if (discordAppId == null) "no discord.appId" else "no NDK installed") + ": building without Discord")
+}
+// Tandem's release APKs (and so every in-app update) carry Discord status: a release build without the SDK stops here
+// rather than ship an update that quietly takes it away (docs/RELEASING.md). Building from source without the SDK,
+// pass -Ptandem.noDiscord to build a release anyway. Debug builds never need it.
+val noDiscord = providers.gradleProperty("tandem.noDiscord").isPresent
+if (!withDiscord && !noDiscord) gradle.taskGraph.whenReady {
+    val release = allTasks.filter { it.project == project && it.name.contains("Release") && (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package")) }
+    if (release.isNotEmpty()) throw GradleException(
+        "A release build without Discord status: " +
+            (if (discordAar == null) "no discord_partner_sdk.aar under third_party/discord" else if (discordAppId == null) "no discord.appId in local.properties" else "no NDK installed") +
+            ". Link the SDK and local.properties (docs/RELEASING.md), or pass -Ptandem.noDiscord to build without it.",
+    )
 }
 
 // Controller passthrough helper (src/padlink/padlink.c, PadLink.kt): a small arm64 executable built with the NDK's
@@ -69,8 +87,8 @@ android {
         applicationId = "io.github.zahakj.tandem"
         minSdk = 30
         targetSdk = 34
-        versionCode = 29
-        versionName = "0.9.5"
+        versionCode = 31
+        versionName = "0.14.3"
         buildConfigField("long", "DISCORD_APP_ID", "${if (withDiscord) discordAppId else "0"}L")
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
         manifestPlaceholders["selfUpdate"] = selfUpdate.toString()
@@ -96,8 +114,24 @@ android {
         getByName("main").java.srcDir(if (withDiscord) "src/discord/java" else "src/nodiscord/java")
         // Build-type manifests merge over the main one: the SDK's sign-in activity and its redirect, only with the SDK.
         if (withDiscord) listOf("debug", "release").forEach { getByName(it).manifest.srcFile("src/discord/AndroidManifest.xml") }
+        // The SDK's open-source notices travel with every APK that carries it (assets/licenses/).
+        if (withDiscord) {
+            val sdkRoot = rootProject.file("third_party/discord").canonicalFile
+            val notices = generateSequence(discordAar!!.canonicalFile.parentFile) { it.parentFile }
+                .takeWhile { it.path.startsWith(sdkRoot.path) }.firstNotNullOfOrNull { dir ->
+                dir.resolve("License-Notices.txt").takeIf { it.isFile }
+            }
+            val out = layout.buildDirectory.dir("generated/discordNotices").get().asFile
+            if (notices != null) {
+                out.resolve("licenses").mkdirs()
+                notices.copyTo(out.resolve("licenses/discord-social-sdk-notices.txt"), overwrite = true)
+                getByName("main").assets.srcDir(out)
+            }
+        }
         if (buildPadLink != null) getByName("main").jniLibs.srcDir(padlinkLibs)
+        if (shots) getByName("test").java.srcDir("src/shots/java")
     }
+    if (shots) testOptions.unitTests.isIncludeAndroidResources = true
 
     // Local release signing. CI (the release workflow) builds unsigned and signs with apksigner, so nothing here
     // applies there. Locally, a keystore.properties in the project root (storeFile, storePassword, keyAlias,
@@ -180,7 +214,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // A frame of a video as its picture (clips in the Gallery).
     implementation("io.coil-kt:coil-video:2.7.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     // Video wallpapers and video snaps (muted, looping, hardware decoded).
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     // Optional: lets Tandem check whether an emulator is still running, so it can resume instead of restart.
@@ -188,7 +222,7 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
     // Installs the baseline profile (src/main/baseline-prof.txt) on sideloaded installs, so ART compiles the hot
     // paths (Compose, the main screens) ahead of time instead of interpreting them on the first transitions.
-    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Frame timing overlay (Settings › Data & about › Developer): logs janky frames with the current screen.
     implementation("androidx.metrics:metrics-performance:1.0.0-beta01")
     // QR codes for Share my look's Show QR (LookScreens.kt): ZXing's encoder only, Apache-2.0 (GPL-3.0 compatible).
@@ -205,8 +239,92 @@ dependencies {
     testImplementation("net.sf.kxml:kxml2:2.3.0")
     // A real SQLite for GameNativeLibraryTest: GameNative's database read with the same queries as on the device.
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    if (shots) {
+        testImplementation("org.robolectric:robolectric:4.14.1")
+        testImplementation(composeBom)
+        testImplementation("androidx.compose.ui:ui-test-junit4")
+        debugImplementation("androidx.compose.ui:ui-test-manifest")
+    }
 }
 
 if (buildPadLink != null) {
     tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(buildPadLink) }
+}
+
+/**
+ * The Handbook (Handbook.kt): the user guide the website is built from (the Markdown in docs/guide), its translations
+ * (docs/i18n/<language>/guide) and the screenshots those pages show (site/assets/screenshots, WebP), copied
+ * into the APK's assets at build time as handbook/<language>/<page>.md and handbook/img/<path>. One source, so the
+ * app's handbook and the website never differ. Only pictures a page shows are copied; a picture a page names that
+ * isn't there is left out with a warning (the page shows its words instead). With cwebp on the PATH (shell.nix and CI
+ * bring it), each picture is made at most 1280 px wide at quality 72, about half the bytes, still sharp on the
+ * reader; without it they are copied as the website has them.
+ */
+abstract class PackHandbook : DefaultTask() {
+    @get:Inject abstract val exec: ExecOperations
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val guide: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val translations: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val screenshots: ConfigurableFileCollection
+    @get:Internal abstract val root: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun pack() {
+        val out = output.get().asFile.resolve("handbook")
+        out.deleteRecursively()
+        val root = root.get().asFile
+        val pages = ArrayList<Pair<String, File>>() // language → page
+        guide.get().asFile.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".md") }.forEach { pages += "en" to it }
+        translations.files.filter { it.isFile && it.name.endsWith(".md") && it.parentFile.name == "guide" }.forEach { pages += it.parentFile.parentFile.name to it }
+        val picture = Regex("""!\[[^\]]*]\(\s*<?([^\s)>]+)""")
+        val shots = root.resolve("site/assets/screenshots").canonicalFile
+        val copied = HashSet<String>()
+        val cwebp = System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, "cwebp") }.firstOrNull { it.canExecute() }
+        if (cwebp == null) logger.warn("Handbook: no cwebp on the PATH, so its pictures go in as they are (bigger)")
+        for ((lang, md) in pages) {
+            val text = md.readText()
+            md.copyTo(out.resolve("$lang/${md.name}"), overwrite = true)
+            for (m in picture.findAll(text)) {
+                val href = m.groupValues[1].substringBefore('#')
+                if (href.startsWith("http:") || href.startsWith("https:")) continue
+                // From the page's folder, or (a translation that kept the English paths) from docs/guide.
+                val file = md.parentFile.resolve(href).canonicalFile.takeIf { it.startsWith(shots) } ?: guide.get().asFile.resolve(href).canonicalFile
+                if (!file.startsWith(shots)) continue
+                val rel = file.relativeTo(shots).invariantSeparatorsPath
+                if (!copied.add(rel)) continue
+                if (file.isFile) picture(file, out.resolve("img/$rel"), cwebp)
+                else logger.warn("Handbook: ${md.relativeTo(root)} shows $href, which isn't there")
+            }
+        }
+    }
+
+    /** [from] made smaller with [cwebp] (no wider than 1280 px), or copied as it is. */
+    private fun picture(from: File, to: File, cwebp: File?) {
+        to.parentFile.mkdirs()
+        if (cwebp != null) {
+            val b = from.readBytes()
+            val width = if (b.size > 30 && String(b, 12, 4, Charsets.US_ASCII) == "VP8X") 1 + (b[24].toInt() and 0xff or (b[25].toInt() and 0xff shl 8) or (b[26].toInt() and 0xff shl 16))
+                else if (b.size > 30 && String(b, 12, 4, Charsets.US_ASCII) == "VP8 ") (b[26].toInt() and 0xff or (b[27].toInt() and 0xff shl 8)) and 0x3fff
+                else 0
+            val resize = if (width > 1280) listOf("-resize", "1280", "0") else emptyList()
+            val ok = runCatching { exec.exec { commandLine(listOf(cwebp.path, "-quiet", "-q", "72", "-m", "6") + resize + listOf(from.path, "-o", to.path)) } }.isSuccess
+            // Never bigger than what it was made from.
+            if (ok && to.isFile && to.length() in 1 until from.length()) return
+        }
+        from.copyTo(to, overwrite = true)
+    }
+}
+
+val packHandbook = tasks.register<PackHandbook>("packHandbook") {
+    guide.set(layout.projectDirectory.dir("handbook-source/docs/guide"))
+    translations.from(fileTree("handbook-source/docs/i18n") { include("*/guide/*.md") })
+    screenshots.from(fileTree("handbook-source/site/assets/screenshots") { include("**/*.webp") })
+    root.set(layout.projectDirectory.dir("handbook-source"))
+    output.set(layout.buildDirectory.dir("generated/handbook"))
+}
+androidComponents.onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(packHandbook, PackHandbook::output) }
+
+// With -Ptandem.shots=<folder> the PNGs land there (default: app/build/shots).
+if (shots) tasks.withType<Test>().configureEach {
+    val out = providers.gradleProperty("tandem.shots").get().takeIf { it.isNotBlank() && it != "true" }
+    systemProperty("tandem.shots", out ?: layout.buildDirectory.dir("shots").get().asFile.path)
 }

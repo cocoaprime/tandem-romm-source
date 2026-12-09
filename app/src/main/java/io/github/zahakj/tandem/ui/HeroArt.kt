@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,7 +112,9 @@ fun HeroArt(game: Game, modifier: Modifier = Modifier, onShown: (() -> Unit)? = 
         delay(Store.settings.look.videoDelayMs.toLong().coerceIn(150, 5000))
         value = withContext(Dispatchers.IO) { videoSnapFor(game) }
     }
-    val cands = rememberBackdrops(game)
+    // The bottom screen is picky about sharpness (ArtPick's strict choice, and a too-small picture shown whole).
+    val strict = LocalScreenSlot.current == ScreenSlot.Bottom
+    val cands = rememberBackdrops(game, bottom = strict)
     BoxWithConstraints(modifier.clipToBounds()) {
         val w = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 1920
         val h = constraints.maxHeight.takeIf { constraints.hasBoundedHeight } ?: 1080
@@ -122,16 +126,18 @@ fun HeroArt(game: Game, modifier: Modifier = Modifier, onShown: (() -> Unit)? = 
                 Pip(96.dp, mood = 1)
             }
         } else {
-            val choice = rememberArtChoice(cands, w, h)
-            LaunchedEffect(w, h) { ArtPick.warmAll(w, h) }
+            val choice = rememberArtChoice(cands, w, h, strict)
+            LaunchedEffect(w, h, strict) { ArtPick.warmAll(w, h, strict) }
             if (choice == null) {
                 WaitingBackdrop(game, onShown)
+            } else if (strict && choice.soft(w, h)) {
+                ContainedArt(choice, w, h, Palette.forName(game.platform.id), moving = look.kenBurns, onShown = onShown)
             } else {
                 KenBurns(rememberSizedRequest(choice.file, maxOf(w, h)), Modifier.fillMaxSize(), moving = look.kenBurns, alignment = choice.align, onShown = onShown)
             }
         }
-        // After minutes without input it holds its frame, like every other motion (Ambient.resting).
-        snap?.let { LoopingVideo(it, Modifier.fillMaxSize(), paused = Ambient.resting) }
+        // Half a minute after the last input it holds its frame, like every other motion (Ambient.settled).
+        snap?.let { LoopingVideo(it, Modifier.fillMaxSize(), paused = Ambient.settled) }
     }
 }
 
@@ -203,6 +209,18 @@ fun Modifier.fadeMaskHorizontal(vararg stops: Pair<Float, Float>): Modifier =
         )
     }
 
+/**
+ * [fadeMask] and [fadeMaskHorizontal] at once, in one offscreen layer. Chained, each mask is an offscreen layer of its
+ * own, as big as the art: for art filling the screen that is another screen-sized texture made and freed on the GPU
+ * every time the art changes (on a Retroid Pocket Duo, about half of Stage's draw thread while browsing).
+ */
+fun Modifier.fadeMask(vertical: List<Pair<Float, Float>>, horizontal: List<Pair<Float, Float>>): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(*vertical.map { (at, a) -> at to Color.Black.copy(alpha = a) }.toTypedArray()), blendMode = BlendMode.DstIn)
+        drawRect(Brush.horizontalGradient(*horizontal.map { (at, a) -> at to Color.Black.copy(alpha = a) }.toTypedArray()), blendMode = BlendMode.DstIn)
+    }
+
 /** The hero's fade into the background, in the user's chosen style, as a mask on the art itself. */
 fun Modifier.heroFade(style: String = Hero.gradient): Modifier = when (style) {
     "none" -> this
@@ -219,6 +237,8 @@ fun Modifier.heroFade(style: String = Hero.gradient): Modifier = when (style) {
 fun KenBurns(
     model: Any, modifier: Modifier = Modifier, moving: Boolean = true, alignment: Alignment = Alignment.Center, onShown: (() -> Unit)? = null,
 ) {
+    // A file by its path: loaded again when a new picture is saved over it (a hero changed in Edit game).
+    val shown = if (model is java.io.File) Images.fresh(model) else model
     // On the shared ambient clock (Ambient.kt), read only in the layer: ~30 fps once idle, stopped while covered.
     val animate = rememberAmbient(moving && !Themes.still && !io.github.zahakj.tandem.data.Store.settings.reduceMotion)
     // Each picture drifts its own way (left, right, up or down), a little further with livelier motion.
@@ -227,7 +247,7 @@ fun KenBurns(
     val dirY = if ((seed / 2) % 3 == 0) 0f else if ((seed / 2) % 3 == 1) 1f else -1f
     val amount = Flair.amount.coerceIn(0.6f, 1.5f)
     AsyncImage(
-        model, null,
+        shown, null,
         modifier.graphicsLayer {
             val v = if (animate) Ambient.pingPong(16_000) else 0.5f
             scaleX = 1.08f + v * 0.08f * amount; scaleY = scaleX
@@ -239,6 +259,31 @@ fun KenBurns(
     )
 }
 
+/**
+ * A picture too small to cover its space sharply (enlarged past [ArtFit.SOFT]), shown whole instead: fitted, and
+ * enlarged no further than that, its edges fading into a blurred copy of itself that fills the space over [tint] (the
+ * look a game with only a cover has in Spotlight). [w] x [h] is the space in px, [place] where the picture sits in it.
+ */
+@Composable
+fun ContainedArt(
+    choice: ArtPick.Choice, w: Int, h: Int, tint: Color, moving: Boolean, place: Alignment = Alignment.Center, onShown: (() -> Unit)? = null,
+) {
+    val ctx = LocalContext.current
+    val (dw, dh) = remember(choice, w, h) { ArtFit.containSize(choice.width, choice.height, w, h) }
+    // The blur needs only a small decode; its own request, so it never takes the sharp copy's cache entry.
+    val stamp = Images.stampOf(choice.file.path)
+    val small = remember(choice.file, stamp) { coil.request.ImageRequest.Builder(ctx).data(choice.file).size(160).build() }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(tint.copy(alpha = 0.5f), tint.copy(alpha = 0.12f))))) {
+        KenBurns(small, Modifier.fillMaxSize().blur(36.dp, BlurredEdgeTreatment.Rectangle).graphicsLayer { alpha = 0.75f }, moving = moving)
+        AsyncImage(
+            rememberSizedRequest(choice.file, maxOf(dw, dh)), null,
+            Modifier.align(place).size(with(density) { dw.toDp() }, with(density) { dh.toDp() }).softEdges(0.06f),
+            contentScale = ContentScale.Fit, onSuccess = onShown?.let { f -> { _ -> f() } },
+        )
+    }
+}
+
 /** Kept for callers that still place a fade over the art; the fade is now [heroFade], a mask on the art itself. */
 @Composable
 @Suppress("UnusedReceiverParameter", "UNUSED_PARAMETER")
@@ -246,18 +291,24 @@ fun BoxScope.HeroFade(style: String = Hero.gradient) = Unit
 
 /** The game's logo (or its name in big letters), sized by the "logo size" setting. */
 @Composable
-fun HeroLogo(game: Game, modifier: Modifier = Modifier, maxHeight: Int = 90, textColor: Color = Palette.Text, textFallback: Boolean = true) {
+fun HeroLogo(
+    game: Game, modifier: Modifier = Modifier, maxHeight: Int = 90, textColor: Color = Palette.Text, textFallback: Boolean = true,
+    /** Where the logo sits in its width: centred, or at the start where the words under it begin. */
+    start: Boolean = false,
+) {
     val logo = Libraries.of(game)?.logo(game)
     val scale = Hero.logoScale
     // The game's own size and place from Edit details, on top of the setting.
     val placed = modifier.logoFit(game.meta.logoFit)
     if (logo != null) {
-        AsyncImage(logo, game.title, placed.fillMaxWidth(scale).heightIn(max = (maxHeight * (0.6f + scale * 0.6f)).dp), contentScale = ContentScale.Fit)
+        AsyncImage(Images.fresh(logo), game.title, placed.fillMaxWidth(scale).heightIn(max = (maxHeight * (0.6f + scale * 0.6f)).dp), contentScale = ContentScale.Fit,
+            alignment = if (start) Alignment.CenterStart else Alignment.Center,
+        )
     } else if (textFallback) {
         Text(
             // It sits on the art: a soft text shadow keeps it readable without a band behind it.
             game.title, placed.fillMaxWidth(scale.coerceAtLeast(0.8f)), style = MaterialTheme.typography.displaySmall.onArt(),
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = textColor,
+            textAlign = if (start) TextAlign.Start else TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = textColor,
         )
     }
 }

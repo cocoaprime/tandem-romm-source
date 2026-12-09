@@ -16,8 +16,9 @@ import kotlinx.coroutines.withTimeout
 data class TestResult(val ok: Boolean, val message: String, val at: Long = System.currentTimeMillis())
 
 /**
- * The Test button on each source's setup card: one real lookup of a well-known game, run only when the user
- * presses it. Results are Compose state, kept until the next test of that source or until its keys change.
+ * The Test button on each source's setup card: one real lookup of a well-known game, run when the user
+ * presses it or saves a key. Results are Compose state, kept until the next test of that source or until its keys
+ * change.
  */
 object SourceTests {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -70,12 +71,12 @@ object SourceTests {
                 if (!cfg.hasScreenScraper) return TestResult(false, Tx.s(R.string.scrape_test_ss_needs))
                 val ss = ScreenScraper(cfg)
                 ss.signIn()
-                val g = ss.findByTitle(GAME, 225, cfg.languagePref, cfg.regionPref) ?: return TestResult(false, Tx.s(R.string.scrape_test_nothing_signed_in))
+                val g = ss.findByTitle(GAME, 225, cfg.languageChain, cfg.regionPref) ?: return TestResult(false, Tx.s(R.string.scrape_test_nothing_signed_in))
                 TestResult(true, if (cfg.ssUser.isNotBlank()) Tx.s(R.string.scrape_test_found_as, g.name ?: GAME, cfg.ssUser) else Tx.s(R.string.scrape_test_found, g.name ?: GAME))
             }
             ScrapeSource.Igdb -> {
                 if (!cfg.hasIgdb) return TestResult(false, Tx.s(R.string.scrape_test_igdb_needs))
-                val g = Igdb(cfg.igdbClientId, cfg.igdbSecret).search(GAME, 130) ?: return TestResult(false, Tx.s(R.string.scrape_test_nothing_signed_in))
+                val g = Igdb(cfg.igdbClientId, cfg.igdbSecret).search(GAME, listOf(130)) ?: return TestResult(false, Tx.s(R.string.scrape_test_nothing_signed_in))
                 val pictures = g.screenshots.size + g.artworks.size + (if (g.cover != null) 1 else 0)
                 TestResult(
                     true,

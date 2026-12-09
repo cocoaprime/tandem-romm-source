@@ -2,6 +2,10 @@ package io.github.zahakj.tandem.ui
 
 import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.Tx
+import io.github.zahakj.tandem.data.KeyShapes
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -93,14 +97,28 @@ internal fun KeyFace(
 
 private const val ROUTE = "textentry"
 private val LOWER = "abcdefghijklmnopqrstuvwxyz1234567890".map { it.toString() }
-private val SYMBOLS = "-_.@:/!?&'()+=#%*,;~".map { it.toString() }
+// Wi-Fi passwords use the rest of the keyboard's symbols too.
+private val SYMBOLS = "-_.@:/!?&'()+=#%*,;~\$^\"<>[]{}|\\`".map { it.toString() }
+// The keys' names are their focus keys too; Space and Done show in the language (keyLabel).
 private val CONTROLS = listOf("⇧", "#+=", "Space", "⌫", "Paste", "Done")
 
 private fun keyLabel(k: String): String = when (k) {
     "Space" -> Tx.s(R.string.menus_keyboard_space)
-    "Paste" -> Tx.s(R.string.romm_paste)
     "Done" -> Tx.s(R.string.menus_keyboard_done)
+    "Paste" -> Tx.s(R.string.menus_keyboard_paste)
     else -> k
+}
+
+/** What was copied, as text: the clipboard's first item, or null. Android tells the user when an app reads it. */
+object ClipText {
+    fun read(ctx: Context): String? = runCatching {
+        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return null
+        if (!cm.hasPrimaryClip()) return null
+        // A copied picture or file isn't read at all.
+        val desc = cm.primaryClipDescription
+        if (desc != null && !desc.hasMimeType("text/*")) return null
+        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
+    }.getOrNull()
 }
 
 /**
@@ -118,7 +136,7 @@ fun TextEntryOverlay() {
     }
     var upper by remember(req) { mutableStateOf(false) }
     var symbols by remember(req) { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
+    var reveal by remember(req) { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val close: () -> Unit = { value = TextFieldValue(); TextEntry.request = null; Nav.focusTick++ }
     val done: () -> Unit = {
@@ -126,11 +144,20 @@ fun TextEntryOverlay() {
         if (r != null) { val text = value.text; close(); r.onDone(text) }
     }
     val cancel: () -> Unit = { req?.onChange?.invoke(req.initial); close() }
+    val ctx = LocalContext.current
+    // What was copied (a key from the browser), as one line, after what is typed; never shown in a toast or a log.
+    val paste: () -> Unit = {
+        val clip = KeyShapes.oneLine(ClipText.read(ctx))
+        if (clip == null) { Sounds.error(); Toasts.show(Tx.s(R.string.menus_keyboard_nothing_copied)) }
+        else { Sounds.key(); value = TextEntryEdits.insert(value, clip) }
+    }
     androidx.compose.runtime.LaunchedEffect(req, value.text) { req?.onChange?.invoke(value.text) }
     InterceptButtons(req != null) { b ->
         when (b) {
             Button.X -> value = TextEntryEdits.backspace(value)
+            Button.R1 -> paste()
             Button.Start -> done()
+            Button.Y -> if (req?.secret == true) { reveal = !reveal; Sounds.toggle(reveal) }
             else -> Unit
         }
         true
@@ -174,7 +201,7 @@ fun TextEntryOverlay() {
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text),
                 cursorBrush = SolidColor(Palette.Mint),
-                visualTransformation = if (r.secret) PasswordVisualTransformation() else VisualTransformation.None,
+                visualTransformation = if (r.secret && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
@@ -196,15 +223,15 @@ fun TextEntryOverlay() {
                     val on = (k == "⇧" && upper && !symbols) || (k == "#+=" && symbols)
                     FocusCard(
                         Modifier.height(34.dp).takesFocus(ROUTE, "key:$k", target == "key:$k"),
-                        glow = if (k == "Done") Palette.Mint else Palette.Lavender, shape = RoundedCornerShape(10.dp),
+                        glow = if (k == "Done") Palette.Mint else Palette.Lavender, shape = RoundedCornerShape(10.dp), lifts = false,
                         onClick = {
-                            Sounds.key()
+                            if (k != "Paste") Sounds.key()
                             when (k) {
+                                "Paste" -> paste()
                                 "⇧" -> if (!symbols) upper = !upper
                                 "#+=" -> symbols = !symbols
                                 "Space" -> value = TextEntryEdits.insert(value, " ")
                                 "⌫" -> value = TextEntryEdits.backspace(value)
-                                "Paste" -> clipboard.getText()?.text?.let { value = TextEntryEdits.insert(value, it) }
                                 "Done" -> done()
                                 else -> value = TextEntryEdits.insert(value, k)
                             }
@@ -215,7 +242,9 @@ fun TextEntryOverlay() {
             Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 ButtonHint("A", Tx.s(R.string.menus_keyboard_type), Palette.Mint)
                 ButtonHint("X", Tx.s(R.string.menus_keyboard_delete), Palette.Peach)
+                ButtonHint("R1", Tx.s(R.string.menus_keyboard_paste), Palette.Butter)
                 ButtonHint("Start", Tx.s(R.string.menus_keyboard_done), Palette.Sky)
+                if (r.secret) ButtonHint("Y", Tx.s(if (reveal) R.string.menus_keyboard_hide else R.string.menus_keyboard_show), Palette.Butter)
                 ButtonHint("B", Tx.s(R.string.menus_keyboard_cancel), Palette.Lavender)
             }
         }

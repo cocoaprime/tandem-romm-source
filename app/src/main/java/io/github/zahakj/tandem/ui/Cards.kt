@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -53,25 +52,12 @@ import io.github.zahakj.tandem.PlatformLibrary
 import io.github.zahakj.tandem.data.Store
 import java.io.File
 
-/** Box art, or a soft gradient with the title when a game has no art yet. */
+/** The game's cover filling the space ([GameCover]), or a soft gradient with the title when it has no art yet. */
 @Composable
-fun GameArt(game: Game, modifier: Modifier = Modifier) {
+fun GameArt(game: Game, modifier: Modifier = Modifier, fill: Boolean = false) {
     val art = Libraries.of(game)?.box(game)
     Box(modifier.fillMaxSize()) {
-        if (art != null) {
-            AsyncImage(art, game.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            val c = Palette.forName(game.platform.id)
-            Box(
-                Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c.copy(alpha = 0.55f), Palette.CardHigh))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    game.title, Modifier.padding(10.dp), style = MaterialTheme.typography.titleSmall,
-                    textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        GameCover(game, fill = fill)
         // A theme pack's cover frame for this system (Cocoon icon overlays), when switched on in Theme packs.
         if (art != null) ThemePacks.coverFrame(game.platform.id)?.let { (_, frame) ->
             AsyncImage(frame, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
@@ -79,6 +65,21 @@ fun GameArt(game: Game, modifier: Modifier = Modifier) {
         val meta = game.meta
         if (meta.favorite) Badge("♥", Palette.Peach, Modifier.align(Alignment.TopEnd))
         if (Privacy.isHidden(game)) Badge(HiddenMark, Palette.Muted, Modifier.align(Alignment.TopStart))
+    }
+}
+
+/** A game with no art yet: a soft gradient in its system's colour with its title. */
+@Composable
+internal fun PlainGameArt(game: Game, modifier: Modifier = Modifier) {
+    val c = Palette.forName(game.platform.id)
+    Box(
+        modifier.background(coverGround(game)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            game.title, Modifier.padding(10.dp), style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -105,12 +106,18 @@ fun GameCard(
     onFocus: () -> Unit,
     onClick: () -> Unit,
     showTitle: Boolean = Store.settings.showTitles,
+    /** Every cover fills the card, however small its picture (CoverRule.choose's maxFill): cards of one size in a row. */
+    fill: Boolean = false,
+    /** Instead of Y on a long press (a running game's card, whose Y closes it). */
+    onLongPress: (() -> Unit)? = null,
+    /** Drawn over the art, inside the card (it grows with it): a running game's badge. */
+    badge: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
 ) {
     Column(modifier) {
         FocusCard(
             Modifier.fillMaxWidth().weight(1f), shape = Grid.gameShape,
-            glow = Palette.forName(game.platform.id), onFocus = onFocus, entry = true, onClick = onClick,
-        ) { GameArt(game) }
+            glow = Palette.forName(game.platform.id), onFocus = onFocus, entry = true, onLongPress = onLongPress, onClick = onClick,
+        ) { GameArt(game, fill = fill); badge?.invoke(this) }
         if (showTitle) {
             Text(
                 game.title, Modifier.fillMaxWidth().padding(top = 5.dp), style = MaterialTheme.typography.labelMedium,
@@ -139,7 +146,7 @@ fun GroupCard(
     /** A hidden folder, showing while hidden games are revealed: dimmed, with the hidden mark. */
     hidden: Boolean = false,
 ) {
-    val faded = if (hidden) modifier.alpha(HiddenAlpha) else modifier
+    val faded = if (hidden) modifier.dimWhole(HiddenAlpha) else modifier
     if (art != null) {
         FocusCard(faded, glow = color, onFocus = onFocus, entry = true, onClick = onClick) {
             AsyncImage(art, title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -253,7 +260,7 @@ fun ShrinkText(
     textAlign: TextAlign? = null,
 ) {
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(modifier) {
+    IntrinsicText(text, style, maxLines, modifier) { BoxWithConstraints {
         val maxW = constraints.maxWidth
         val maxH = constraints.maxHeight
         val fitted = remember(text, style, maxW, maxH, maxLines) {
@@ -283,7 +290,7 @@ fun ShrinkText(
             chosen
         }
         Text(fitted.first, style = fitted.second, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
-    }
+    } }
 }
 
 /** Box art for up to [n] of [games], stopping as soon as it has enough. */
@@ -328,7 +335,7 @@ fun SystemCard(
     val ink = if (tiles == "pastel" || tiles == "solid") Palette.OnAccent else Palette.Text
     // A hidden system, showing while hidden games are revealed: dimmed, with the hidden mark.
     val hidden = io.github.zahakj.tandem.HiddenFolders.isHidden(lib.platform.id, null)
-    FocusCard(if (hidden) modifier.alpha(HiddenAlpha) else modifier, glow = color, onFocus = onFocus, entry = true, onClick = onClick) { focused ->
+    FocusCard(if (hidden) modifier.dimWhole(HiddenAlpha) else modifier, glow = color, onFocus = onFocus, entry = true, onClick = onClick) { focused ->
         when (tiles) {
             "solid" -> Box(Modifier.fillMaxSize().background(color))
             "glass" -> {

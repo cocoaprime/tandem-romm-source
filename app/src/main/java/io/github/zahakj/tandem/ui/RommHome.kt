@@ -2,6 +2,9 @@ package io.github.zahakj.tandem.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -302,6 +305,33 @@ internal fun FollowRommPage(route: String, keys: List<String>) {
 
 internal fun homeGameKeys(games: List<io.github.zahakj.tandem.Game>, remote: List<GridItem>): List<String> =
     games.map { it.key } + remote.map { it.key }
+
+/** Remote systems remain reachable from the local-game Library and cinema Carousel homes. */
+@Composable
+internal fun RommHomeSystems() {
+    val systems = RommHome.systems.values.toList()
+    if (systems.isEmpty()) return
+    val state = rememberLazyListState()
+    val route = Route.Home.key
+    val target = Nav.focusTick.let { FocusMemory.get(route) }
+    KeepInView(state, systems.indexOfFirst { "s:${it.key}" == target })
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("RoMM", style = MaterialTheme.typography.labelLarge, color = Palette.Muted)
+        LazyRow(state = state, contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(systems, key = { it.key }) { system ->
+                val color = SystemColors.of(system.key)
+                FocusCard(Modifier.height(36.dp).takesFocus(route, "s:${system.key}", target == "s:${system.key}"),
+                    glow = color, onFocus = {
+                        Selection.current = io.github.zahakj.tandem.Libraries.byId(system.key)?.let { Selected.System(it) }
+                            ?: Selected.Setting(system.title, "RoMM", "Available to download", color, "Open")
+                    }, onClick = { Nav.go(Route.System(system.key)) }) {
+                    Text(system.title, Modifier.padding(horizontal = 12.dp).align(androidx.compose.ui.Alignment.Center),
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun RommHomeTile(item: GridItem, modifier: Modifier, onFocus: () -> Unit = { Selection.current = item.selected },

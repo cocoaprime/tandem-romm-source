@@ -33,8 +33,28 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Tandem Pass (pass/, docs/guide/plaza.md): off until you turn it on, asked for then, Android 12 and newer only.
+         Finds other Tandems nearby and swaps cards with them over Bluetooth LE. neverForLocation: scans are never used
+         to work out where you are, and Tandem doesn't ask for location at all. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        xmlns:tools="http://schemas.android.com/tools"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Pass while playing: Tandem Pass keeps going behind a game, with a notification, only when you turn it on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Tandem Monitor (monitor/MonitorService.kt): its window over the bottom screen, and its quiet notification while
+         the middle button is Tandem's. Allowed through Shizuku, or by you in Android's settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Tandem's panel is up for the middle button from boot, before Tandem is opened (monitor/MonitorStarter.kt). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Show and hide a Switch game's own second screen in Eden Duo (GameScreens.kt). -->
     <uses-permission android:name="io.github.zahakj.edenduo.permission.CONTROL_COMPANION" />
+    <uses-permission android:name="dev.igawa6.edenduo.permission.CONTROL_COMPANION" />
     <!-- Read the games installed in DroidDeck through its library provider, once it has one (DroidDeck.kt). -->
     <uses-permission android:name="com.droiddeck.launcher.permission.READ_LIBRARY" />
     <!-- DroidDeck and GameNative by name, besides QUERY_ALL_PACKAGES: their launch activities, DroidDeck's library
@@ -55,7 +75,7 @@
         android:name=".TandemApplication"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:allowBackup="true"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -92,6 +112,16 @@
 
         <!-- The bottom screen while a game plays on the top one (GameCompanion.kt): its own task, out of Recents,
              never focused (the game keeps the controller). -->
+        <!-- FocusCatcher without a shell: started on a screen and gone at once, so the keys go to that screen. -->
+        <activity
+            android:name=".FocusTrampoline"
+            android:exported="false"
+            android:taskAffinity="io.github.zahakj.tandem.focus"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Tandem.Trampoline"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|locale|layoutDirection" />
+
         <activity
             android:name=".CompanionActivity"
             android:exported="false"
@@ -124,6 +154,12 @@
         </activity>
 
         <!-- After an update mid-game, brings the bottom-screen companion back under the game (CompanionRestore.kt). -->
+        <!-- Starts a game by its key for a test script run from a computer (TestLaunch.kt): only the shell may send it. -->
+        <receiver
+            android:name=".TestLaunch"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <receiver
             android:name=".PackageReplacedReceiver"
             android:exported="false">
@@ -137,6 +173,15 @@
             android:name=".UpdateInstallReceiver"
             android:enabled="${selfUpdate}"
             android:exported="false" />
+
+        <!-- Bound by a game (Peanuts' game process, BIND_IMPORTANT) so Tandem is ranked with it and lmkd doesn't kill
+             Tandem mid-game (GameKeepAlive.kt). Inert: no data, no work. No permission on purpose: binding it only
+             keeps Tandem alive. In Tandem's main process, the one with the bottom-screen activities. -->
+        <service
+            android:name=".GameKeepAlive"
+            android:exported="true"
+            xmlns:tools="http://schemas.android.com/tools"
+            tools:ignore="ExportedService" />
 
         <!-- Optional: a controller's Home (guide) button works outside Tandem too (ControllerHomeService.kt). -->
         <service
@@ -174,6 +219,12 @@
             </intent-filter>
         </service>
 
+        <!-- Tandem Pass while a game plays (pass/PassService.kt): only with "Pass while playing" on, with its notification. -->
+        <service
+            android:name=".pass.PassService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <!-- Records a clip with its sound (GameClip.kt): runs only while one records. -->
         <service
             android:name=".ClipService"
@@ -184,6 +235,29 @@
             android:name=".ui.RommDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Tandem Monitor, in a process of its own so neither can take the other down (monitor/MonitorService.kt). -->
+        <service
+            android:name=".monitor.MonitorService"
+            android:process=":monitor"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="The handheld's middle-button panel (performance monitor and device controls) on the second screen" />
+        </service>
+
+        <!-- Starts that service at boot and after an update, in its own process (monitor/MonitorStarter.kt). -->
+        <receiver
+            android:name=".monitor.MonitorStarter"
+            android:process=":monitor"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- The latest game screenshot, for the clipboard (GameShot.kt). -->
         <provider
@@ -200,5 +274,9 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Lets simpleperf and Android Studio's profiler sample the release build from adb (docs/PERFORMANCE.md,
+             "Where the time goes"). Only the shell can attach; it costs nothing while nobody profiles. -->
+        <profileable android:shell="true" />
     </application>
 </manifest>

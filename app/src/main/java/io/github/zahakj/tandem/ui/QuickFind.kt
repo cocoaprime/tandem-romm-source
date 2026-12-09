@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import io.github.zahakj.tandem.Libraries
 import io.github.zahakj.tandem.Selected
 import io.github.zahakj.tandem.Selection
-import io.github.zahakj.tandem.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,8 +56,9 @@ fun rememberQuickFinds(q: String): List<QuickFind> {
     val apps by produceState<List<AppEntry>>(emptyList()) { value = withContext(Dispatchers.IO) { Dock.allApps(ctx) } }
     if (q.length < 2) return emptyList()
     val systems = Libraries.all.orEmpty().filter { lib ->
-        Collections.visible(lib.games).isNotEmpty() &&
-            (normalize(lib.platform.name).contains(q) || normalize(lib.platform.shortName).startsWith(q) || normalize(lib.platform.id) == q)
+        // A system that matches, with a game it may show (any, rather than filtering the whole system on every key).
+        (normalize(lib.platform.name).contains(q) || normalize(lib.platform.shortName).startsWith(q) || normalize(lib.platform.id) == q) &&
+            lib.games.any { io.github.zahakj.tandem.Privacy.canShow(it) }
     }.take(3).map { lib ->
         QuickFind("qf:s:${lib.platform.id}", lib.platform.name, Tx.s(R.string.home_find_system), Palette.forName(lib.platform.id), { SystemIcon(lib.platform, 30.dp) }) {
             Nav.closeOverlays(); Nav.go(Route.System(lib.platform.id))
@@ -66,12 +67,22 @@ fun rememberQuickFinds(q: String): List<QuickFind> {
     val appHits = apps.filter { a -> normalize(a.label).split(" ").any { it.startsWith(q) } || normalize(a.label).startsWith(q) }.take(2).map { a ->
         QuickFind("qf:a:${a.pkg}", a.label, Tx.s(R.string.home_find_app), Palette.Sky, { AppIcon(a.pkg, Modifier.size(30.dp)) }) { Nav.closeOverlays(); Dock.open(ctx, a.pkg) }
     }
-    val settings = matchHits(settingsHits(), q, 3).map { h ->
+    // Tandem's own apps by name (in the language and in English), System also by what it is for ("ram", "storage").
+    val builtIns = BuiltInApps.all.filter { a ->
+        val words = listOf(a.title, a.titleEn) + if (a.id == SystemUi.ID) listOf(Tx.s(R.string.system_search_words), Tx.en(R.string.system_search_words)) else emptyList()
+        words.any { w -> normalize(w).split(" ").any { it.startsWith(q) } }
+    }.take(2).map { a ->
+        QuickFind("qf:t:${a.id}", a.title, Tx.s(R.string.home_find_app), a.color, { Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))) { TandemIconTile(a.icon, a.color) } }) {
+            Nav.closeOverlays(); a.open(ctx)
+        }
+    }
+    // Settings found by their names and synonyms only, not by a word in their help.
+    val settings = matchHits(rememberSettingsHits(), q, 3, help = false).map { h ->
         QuickFind("qf:set:${h.key}|${h.where}", h.title, h.where.substringBefore(" › More"), h.color, { if (h.icon != null) GlyphChip(h.icon, h.color) else GlyphChip(Glyph.Info, h.color) }) {
             Nav.closeOverlays(); h.go()
         }
     }
-    return systems + appHits + settings
+    return systems + builtIns + appHits + settings
 }
 
 /** The chips above the game results. [target] is the results' focus target. */

@@ -47,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import io.github.zahakj.tandem.Emulators
 import io.github.zahakj.tandem.LaunchProblem
 import io.github.zahakj.tandem.Launcher
+import io.github.zahakj.tandem.PlayerChoices
 import io.github.zahakj.tandem.Processes
 import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.Tx
@@ -61,7 +62,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** The launch animation and Pip's launch problems. Shown above everything by [LaunchOverlay]. */
 object LaunchFx {
-    class Launch(val ctx: Context, val plan: Launcher.Plan, val id: Int) {
+    class Launch(val ctx: Context, val plan: Launcher.Plan, val id: Int, val quick: Boolean = false) {
         /** Set once the emulator has been asked to start: a launch is never started twice. */
         @Volatile var started = false
     }
@@ -82,7 +83,8 @@ object LaunchFx {
     /** Animate only when the overlay is on screen and the user hasn't turned motion down. */
     fun canAnimate(): Boolean = hosts > 0 && !Store.settings.reduceMotion && SystemPrefs.data.launchAnimation
 
-    fun play(ctx: Context, plan: Launcher.Plan) { playing = Launch(ctx, plan, ++serial); PipMind.cheer() }
+    /** [quick]: a game that is already running comes back with a short zoom, not the whole launch. */
+    fun play(ctx: Context, plan: Launcher.Plan, quick: Boolean = false) { playing = Launch(ctx, plan, ++serial, quick); PipMind.cheer() }
 
     /** A launch waiting for an answer: starting it would close the games in it (CloseAsk.kt). */
     var closeAsk by mutableStateOf<CloseAsk?>(null)
@@ -156,8 +158,8 @@ private fun LaunchAnimation(launch: LaunchFx.Launch) {
         // Ask Shizuku which apps are running while the art animates, so starting is instant at the end.
         launch(Dispatchers.IO) { Processes.names(maxAgeMs = 0) }
         launch { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)) }
-        delay(240)
-        zoom.animateTo(1f, tween(360, easing = FastOutSlowInEasing))
+        if (!launch.quick) delay(240)
+        zoom.animateTo(1f, tween(if (launch.quick) 160 else 360, easing = FastOutSlowInEasing))
         launch.started = true
         val problem = withContext(Dispatchers.IO) { Launcher.start(launch.ctx, plan) }
         if (problem != null) {
@@ -208,7 +210,7 @@ private fun LaunchAnimation(launch: LaunchFx.Launch) {
             Text(game.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill(if (game.platform.isApps) "Android" else plan.spec.name, Palette.forName(game.platform.id)) // tx-ok: a name
+                Pill(if (game.platform.isApps) "Android" else PlayerChoices.label(plan.spec), Palette.forName(game.platform.id)) // tx-ok: a name
                 if (bottom) Pill(Tx.s(R.string.play_launch_bottom), Palette.Sky)
             }
         }
@@ -254,7 +256,7 @@ private fun ProblemPanel() {
                         }
                         is LaunchProblem.WontOpen -> {
                             if (game.platform.players.size > 1) add("pick", Tx.s(R.string.play_problem_pick_other)) { close(); Nav.go(Route.Systems) }
-                            add("update", Tx.s(R.string.play_problem_update, p.spec.name)) { close(); Emulators.openStore(ctx, p.spec) }
+                            add("update", Tx.s(R.string.play_problem_update, PlayerChoices.label(p.spec))) { close(); Emulators.openStore(ctx, p.spec) }
                         }
                         is LaunchProblem.FileMissing -> add("rescan", Tx.s(R.string.play_problem_rescan)) { close(); scope.launch { reloadLibrary(ctx, announce = true) } }
                         is LaunchProblem.AppMissing -> add("hide", Tx.s(R.string.play_problem_hide)) {
@@ -295,7 +297,7 @@ private fun describe(p: LaunchProblem): Pair<String, String> {
             Tx.s(R.string.play_problem_no_emulator, system) to Tx.s(R.string.play_problem_no_emulator_text)
         }
         is LaunchProblem.WontOpen ->
-            Tx.s(R.string.play_problem_wont_open, p.spec.name) to
+            Tx.s(R.string.play_problem_wont_open, PlayerChoices.label(p.spec)) to
                 (p.detail?.let { Tx.s(R.string.play_problem_wont_open_detail, game.title, it) } ?: Tx.s(R.string.play_problem_wont_open_text, game.title))
         is LaunchProblem.FileMissing -> Tx.s(R.string.play_problem_missing) to Tx.s(R.string.play_problem_missing_text, game.file.name)
         is LaunchProblem.BadShortcut -> Tx.s(R.string.play_problem_shortcut) to Tx.s(R.string.play_problem_shortcut_text, game.file.name, p.detail.toString())

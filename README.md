@@ -20,7 +20,7 @@ See the [copyright and modification notice](NOTICE.md).
 
 ## What this fork adds
 
-- Connect to a RoMM 5.4.1 server with the server address and a dedicated API token.
+- Connect to RoMM with the server address and a dedicated API token. API contracts have been reviewed for 5.4.1 and 5.5.2; capability and response checks determine compatibility.
 - Browse RoMM platforms and games with cover art and metadata. Search your local and remote games
   from a Home system, where downloadable titles are dimmed and local games appear first.
 - Download individual games or supported multi-file folders to your configured platform folder.
@@ -62,21 +62,19 @@ these device checks.
 
 ## Inherited Tandem features
 
-This branch incorporates ZahakJ's Tandem through upstream revision
-[`3330eb0`](https://github.com/ZahakJ/tandem/commit/3330eb0f12d39f240b9a12d566678c522d460d5e),
-including 0.9.0 with Stage, live layout previews, grid editing, multi-disc games,
-RetroAchievements lists and hints, search filters and This week picks. Alongside RoMM, it includes the
-redesigned settings and quick controls, updated Orbit, French/Japanese/Arabic/Chinese
-translations and right-to-left support, calendar choices, Calm music and Thock
-sounds, sharing and browsing community looks, DroidDeck and GameNative library
-imports, and the upstream native-game and save-sync improvements. RoMM-specific
-text currently falls back to English.
+This branch incorporates ZahakJ's Tandem 0.14.3 through upstream revision
+[`7fbdd15`](https://github.com/ZahakJ/tandem/commit/7fbdd1574a26e081b5fb172b48485afa52616c5d).
+It includes the redesigned companion, Tandem Monitor, Bump and the Plaza, Console system worlds,
+the cinema Carousel and Library layouts, the offline Handbook and its translations, Switch 2,
+and the latest Switch scanning and emulator-launch fixes. RoMM remains available through Home
+systems, the RoMM system shortcuts in Carousel and Library, and the dedicated browser. RoMM-specific
+text and the Handbook's fork additions currently fall back to English.
 
 - **Two screens.** Library on top; art, details and play time on the bottom. **X** swaps the screens with a little animation, and everything works on a single screen too.
 - **While you play,** the bottom screen can show the game's art and session time, or a companion with a clock and quick controls, or stay free for emulators that use it.
 - **Resume where you left off.** If a game is still open in its emulator, Tandem brings it back instead of restarting it; a game switcher lists every running game. Needs [Shizuku](https://shizuku.rikka.app/); without it, games start fresh as usual.
 - **Controller first.** A to play, B back, Y options on anything, an on-screen keyboard for search, a **Start** panel, **hold Start** for quick settings (brightness, volume, Wi-Fi, Battery saver), **R2** for a side panel with your notifications, **Select** for a random unplayed game. Bluetooth pads get a working Home button and per-controller Nintendo A/B layout, and with Shizuku or root a pad connected mid-game can take over the built-in controls in any emulator. Touch works too.
-- **Make it yours.** Theme packs (Tandem's own and Cocoon's, with their music and sounds) on top of three built-in themes, seven home layouts (shelves, an icon grid with 1 to 5 rows, carousel, list, console, Orbit, Tandem's own, and Spotlight, one game's art across the screen), animated and picture wallpapers, 15 widgets, an original soundtrack (Meadow Tales) or your own music, and eight UI sound packs.
+- **Make it yours.** Theme packs (Tandem's own and Cocoon's, with their music and sounds) on top of three built-in themes, eight home layouts (shelves, an icon grid with 1 to 5 rows, carousel, list, console, Orbit, Tandem's own, and Spotlight, one game's art across the screen), animated and picture wallpapers, 15 widgets, three original grooves (Plaza, Lagoon and Terrace) or your own music, and nine UI sound packs.
 - **Playing.** Stream PC games from a home computer with Moonlight, set performance and fan modes per game on AYN handhelds, keep notifications quiet with Do Not Disturb while a game plays, read a game's manual on the bottom screen, or turn that screen off.
 - **Artwork and details.** Optional scraping from LaunchBox and libretro thumbnails (no account), ScreenScraper, IGDB and SteamGridDB (your keys) and HowLongToBeat. A setup guide tests each source; scrapes run in the background with progress on the bottom screen.
 - **Play tracking.** Play time, sessions and streaks in a stats screen, a status for every game (backlog, playing, finished...), Tandem's own trophies on every system, a journal for notes, CSV export, RetroAchievements progress and Steam achievements.
@@ -140,7 +138,7 @@ to your installed SDK or configure the SDK in Android Studio. The wrapper uses G
 
 ~~~sh
 ./gradlew :app:assembleDebug
-./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease -Ptandem.noDiscord
 ./gradlew :app:testDebugUnitTest
 ~~~
 
@@ -150,7 +148,10 @@ the debug key. Use the same release key as your installed APK to build an in-pla
 
 The Android NDK is optional and enables native controller passthrough. To build with Discord status,
 supply the Discord Social SDK AAR under `third_party/discord/`, configure `discord.appId`
-in local `local.properties`, and install the NDK and CMake.
+in local `local.properties`, and install the NDK and CMake. Omit `-Ptandem.noDiscord` when building
+with that SDK. Without it, the release build requires this explicit opt-out.
+
+The public Handbook content is kept under `app/handbook-source/` and packed into the APK at build time.
 
 The GitHub updater is disabled by default. Enable it with `-PselfUpdate=true` when building for
 a public GitHub release feed.

@@ -41,21 +41,46 @@
     <string name="menus_game_achievements">Achievements</string>
     <string name="menus_game_achievements_help">Every Steam achievement of this game, with how rare each one is.</string>
     <string name="menus_game_achievements_ra_help">Every RetroAchievements achievement of this game, with filters, rarity and players\' hints.</string>
-    <string name="menus_game_edit">Edit details</string>
-    <!-- Beside Edit details: how many details are locked (kept as the user set them). -->
+    <string name="menus_game_edit">Edit game</string>
+    <!-- Beside Edit game when the game has no box art yet: Find art is the first thing in there. Keep it short. -->
+    <string name="menus_game_edit_no_art">No art</string>
+    <!-- Beside Edit game: how many details are locked (kept as the user set them). -->
     <plurals name="menus_game_edit_locked">
         <item quantity="one">%1$d locked</item>
         <item quantity="other">%1$d locked</item>
     </plurals>
-    <string name="menus_game_edit_help">Locked details stay as you set them: scraping and gamelist imports leave them alone.</string>
+    <string name="menus_game_edit_help">Its art, details, emulator, folders and the rest, in one place. Locked details stay as you set them.</string>
     <string name="menus_game_emulator">Emulator</string>
     <string name="menus_game_emulator_none">Not installed</string>
-    <string name="menus_game_emulator_help">The emulator this game starts in. A shows every installed one; the first is the system\'s own choice.</string>
-    <!-- Under the emulator the game's system would pick itself. -->
-    <string name="menus_game_emulator_system">The system\'s choice</string>
+    <string name="menus_game_emulator_help">The emulator this game starts in. A lists every one that can run it, and what each does.</string>
     <!-- %1$s is a system's name ("Nintendo Switch"); Systems is a page. -->
     <string name="menus_game_emulator_get">Get an emulator for %1$s in Systems</string>
-    <string name="menus_game_emulator_switch">Install another emulator to switch</string>
+    <!-- The emulator picker (A on a game's Emulator row). Under each player's name: what choosing it does. -->
+    <string name="menus_emu_does_start">Starts the game</string>
+    <!-- A Cocoon profile that goes through a resume helper (Thor Reaper). -->
+    <string name="menus_emu_does_resume">Resumes a running game</string>
+    <!-- A player handed no game: the emulator opens on its own menu. -->
+    <string name="menus_emu_does_menu">Opens the emulator\'s own menu</string>
+    <!-- Peanuts Native, for a Switch game it has prepared (built natively). -->
+    <string name="menus_emu_does_native">Plays the version prepared in Peanuts</string>
+    <!-- Peanuts Native, for a Switch game it may not have prepared. "Prepare" is the button's name in Peanuts (English). -->
+    <string name="menus_emu_does_prepare">Needs Prepare in Peanuts first</string>
+    <string name="menus_emu_does_switch2">The only player for Switch 2 games</string>
+    <!-- Small tags: where a player came from. -->
+    <string name="menus_emu_src_builtin">Built in</string>
+    <string name="menus_emu_src_cocoon">From Cocoon</string>
+    <!-- The user's own ROMs/tandem/platforms.json. Keep the file name as it is. -->
+    <string name="menus_emu_src_yours">Your platforms.json</string>
+    <!-- Chips: the player the game uses when nobody chose, and the one picked for this game. -->
+    <string name="menus_emu_default">Default</string>
+    <string name="menus_emu_chosen">This game</string>
+    <!-- %1$s is a system's name; Systems is a page. -->
+    <string name="menus_emu_note_default">The default for %1$s is set in Systems</string>
+    <string name="menus_emu_note_switch2">Switch 2 games play only in a custom build of Peanuts Native</string>
+    <!-- The custom build of Peanuts Native, installed beside the official app under its own package. Peanuts Native is a name. -->
+    <string name="menus_emu_peanuts_custom">Peanuts Native (custom build)</string>
+    <!-- %1$s is a game, %2$s an emulator. -->
+    <string name="menus_emu_now">%1$s will start in %2$s</string>
     <!-- Which screen the game opens on. -->
     <string name="menus_game_screen">Start on</string>
     <string name="menus_game_screen_top">Top screen</string>
@@ -69,7 +94,9 @@
     <string name="menus_game_companion_help_deck">What the bottom screen shows while this game plays on the top one. The Deck is a keyboard and trackpad for the game.</string>
     <!-- Under the choice the game's system would make itself. -->
     <string name="menus_game_companion_system">The system\'s choice</string>
-    <string name="menus_game_art">Choose artwork</string>
+    <!-- Opens the art picker: the picture behind the game on each screen. -->
+    <string name="menus_game_art">Art</string>
+    <string name="menus_game_art_help">Its art, and what each screen shows: pick it yourself, or let Tandem choose.</string>
     <string name="menus_game_scrape">Scrape this game</string>
     <string name="menus_game_unhide">Unhide this game</string>
     <string name="menus_game_hide">Hide this game</string>
@@ -138,6 +165,7 @@
 
     <!-- X: search. The box before anything is typed; ⌕ is a magnifier, keep it. -->
     <string name="menus_search_prompt">⌕ Games, apps, settings</string>
+    <string name="menus_search_find_in">⌕ Find in %1$s</string>
     <string name="menus_search_results">Results</string>
     <string name="menus_search_empty">Type a few letters</string>
     <!-- %1$s is what was typed. -->
@@ -155,6 +183,7 @@
     </plurals>
     <!-- Button hints in the results; Keys goes back to the keyboard. -->
     <string name="menus_search_play">Play</string>
+    <string name="menus_search_go_to">Go to it</string>
     <string name="menus_search_options">Options</string>
     <string name="menus_search_keys">Keys</string>
 
@@ -165,6 +194,13 @@
     <!-- Deletes the last letter. -->
     <string name="menus_keyboard_delete">Delete</string>
     <string name="menus_keyboard_cancel">Cancel</string>
+    <!-- Button hint (Y) on the keyboard while typing a password: show it in full, or hide it again. Short. -->
+    <string name="menus_keyboard_show">Show</string>
+    <string name="menus_keyboard_hide">Hide</string>
+    <!-- The keyboard's Paste key and its R1 hint: adds what was copied (a key from the browser). Short. -->
+    <string name="menus_keyboard_paste">Paste</string>
+    <!-- Toast: Paste pressed with nothing copied. -->
+    <string name="menus_keyboard_nothing_copied">Nothing to paste yet</string>
 
     <!-- Play time, short, in pills and stats: "45m", "2h 5m". -->
     <string name="menus_time_short_under">under 1m</string>

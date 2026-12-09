@@ -176,6 +176,12 @@ fun ResumePage(game: Game, running: RunningGame?, deck: List<Game>, routeKey: St
         // onFocus only runs when the highlight arrives: say the new game, or the name above and the bottom screen
         // show the old one.
         LaunchedEffect(focused, game.key) { if (focused) Selection.current = Selected.GameItem(game) }
+        // While the Resume page has the highlight, A or Y is likely next: the audio output is kept awake, so their
+        // sound starts at once instead of late or clipped while the output wakes (Sounds.prime).
+        val live = running != null
+        LaunchedEffect(focused, live) {
+            while (focused && live) { Sounds.prime(4_000); kotlinx.coroutines.delay(3_000) }
+        }
         val still = Motion.style == AnimationStyle.Off || Store.settings.reduceMotion
         val sign = startSign
         AnimatedContent(
@@ -195,7 +201,6 @@ fun ResumePage(game: Game, running: RunningGame?, deck: List<Game>, routeKey: St
 @Composable
 private fun CardFace(game: Game, running: RunningGame?, focused: Boolean, deck: List<Game>) {
     val color = SystemColors.of(game.platform.id)
-    val session = running?.let { RunningGames.sessionSeconds(it) }
     val others = if (running == null) 0 else RunningGames.list.count { it.pkg != running.pkg }
     // Only a cut-out logo floats over the art (Library.logo skips opaque title cards); without one the name below
     // says it, rather than the name twice.
@@ -220,7 +225,7 @@ private fun CardFace(game: Game, running: RunningGame?, focused: Boolean, deck: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // The breathing dot: this game is running now.
                 if (running != null) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(Palette.Mint).floating(3, bob = 1.5.dp, periodMs = 1400, breathe = 0.2f, tilt = 0f, restsWhenIdle = true))
+                    LiveDot(size = 9.dp)
                     Spacer(Modifier.width(7.dp))
                 }
                 Text(
@@ -243,7 +248,7 @@ private fun CardFace(game: Game, running: RunningGame?, focused: Boolean, deck: 
                 val m = game.meta
                 val line = if (running != null) listOfNotNull(
                     game.platform.name,
-                    session?.takeIf { it >= 60 }?.let { Tx.s(R.string.home_resume_session, formatPlayTime(it)) },
+                    rememberRunClock(running)?.let { Tx.s(R.string.home_resume_session, it) },
                     running.appName,
                 ) else listOfNotNull(
                     game.platform.name,
@@ -259,7 +264,7 @@ private fun CardFace(game: Game, running: RunningGame?, focused: Boolean, deck: 
                     ) {
                         if (running != null) {
                             ButtonHint("A", Tx.s(R.string.home_resume_hint_resume), Palette.Mint)
-                            ButtonHint("Y", Tx.s(R.string.common_close), Palette.Peach)
+                            CloseHint(running, Tx.s(R.string.common_close))
                             if (others > 0) ButtonHint("X", Tx.s(R.string.home_resume_hint_switch), Palette.Sky)
                         } else {
                             ButtonHint("A", Tx.s(R.string.home_continue_hint_play), Palette.Mint)
@@ -289,7 +294,10 @@ private fun DeckDots(deck: List<Game>, shown: String, focused: Boolean) {
     }
 }
 
-/** The games the wide card steps through: the running ones (Resume page on), then the last played (Continue card on). */
+/**
+ * The games the wide card steps through: the running ones (Resume page on), then the last played (Continue card on).
+ * With flipping off (ExtrasSettings.continueFlip) only the first: no dots, and L2 / R2 keep their home meaning.
+ */
 @Composable
 fun rememberContinueDeck(enabled: Boolean): List<Game> {
     val running = RunningGames.list
@@ -297,24 +305,19 @@ fun rememberContinueDeck(enabled: Boolean): List<Game> {
     val hidden = Privacy.view
     val look = Store.settings.look
     val extras = ExtrasStore.settings
-    return remember(enabled, running, meta, hidden, Libraries.all, look.nowPlaying, extras.continueCard) {
+    return remember(enabled, running, meta, hidden, Libraries.all, look.nowPlaying, extras.continueCard, extras.continueFlip) {
         if (!enabled) emptyList()
         else ContinueDeck.pick(
             if (look.nowPlaying) running.mapNotNull { it.game } else emptyList(),
             if (extras.continueCard) Collections.continuePlaying() else emptyList(),
             { it.key }, { Privacy.canShow(it) },
-        )
+        ).let { if (extras.continueFlip) it else it.take(1) }
     }
 }
 
 
-/** Y on the Resume page: close the game (press twice, closing loses unsaved progress). */
-private val resumeConfirm = PressTwice()
-
-fun resumePageClose(ctx: android.content.Context, running: RunningGame) {
-    if (!resumeConfirm.press(running.pkg, Tx.s(R.string.home_resume_close_again, running.game?.title ?: running.appName))) return
-    closeRunning(ctx, running) { Nav.focusTick++ }
-}
+/** Y on a running game on a home (the Resume page, the Console, Now playing): close it, pressed twice (LiveGame.kt). */
+fun resumePageClose(ctx: android.content.Context, running: RunningGame) = RunningClose.press(ctx, running)
 
 /**
  * The Recently played strip along the top of the icon grid. Always on, it takes its own room above the grid; shown
@@ -348,8 +351,8 @@ fun RecentStrip(routeKey: String, target: String?, games: List<Game>, overlay: B
                 }
             }
             LazyRow(
-                Modifier.fillMaxWidth().height(92.dp).fadingEdges(state, horizontal = true), state = state,
-                contentPadding = PaddingValues(horizontal = 30.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().height(68.dp + FocusRoom * 2).fadingEdges(state, horizontal = true), state = state,
+                contentPadding = PaddingValues(horizontal = 30.dp, vertical = FocusRoom), horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(games, key = { _, g -> g.key }) { _, g ->
                     val k = HomeExtras.recentKey(g)

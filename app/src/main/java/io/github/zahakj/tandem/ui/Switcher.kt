@@ -93,6 +93,7 @@ object Panels {
     private fun clearAll() {
         Nav.menuFor = null; Nav.groupMenu = false; Nav.search = false
         switcher = false; quick = false; side = false; apps = false; appMenu = null; homeExplainer = false
+        RadioPanel.close()
     }
 
     fun openSwitcher() {
@@ -141,6 +142,7 @@ object Panels {
     /** Closes whatever is open and gives focus back to the screen. */
     fun close() {
         switcher = false; quick = false; side = false; apps = false; appMenu = null; homeExplainer = false
+        RadioPanel.close()
         Nav.focusTick++
     }
 }
@@ -181,6 +183,9 @@ class PressTwice {
     private var at = 0L
     private val expire = Runnable { armed = null }
 
+    /** Forgets a first press, as if its time had run out. */
+    fun cancel() { main.removeCallbacks(expire); armed = null }
+
     /** True when this is the confirming press; otherwise arms [id] and shows [prompt] for as long as it stays armed. */
     fun press(id: String, prompt: String? = null): Boolean {
         val now = System.currentTimeMillis()
@@ -202,12 +207,26 @@ private val switcherConfirm = PressTwice()
 private var switcherGen by mutableIntStateOf(0)
 
 
-fun closeRunning(ctx: Context, r: RunningGame, onDone: () -> Unit = {}) {
+/**
+ * Closes [r]. The press is answered at once, on its own frame (a confirm and a strong click: [closeCue]), not when
+ * the emulator has gone: Shizuku's force-stop takes half a second or more, and a sound played just as the game's audio
+ * stream goes was often swallowed. [cued]: the press already made them (a hold that filled, HoldState).
+ */
+fun closeRunning(ctx: Context, r: RunningGame, cued: Boolean = false, onDone: () -> Unit = {}) {
+    if (cued) Sounds.prime(3000) else closeCue()
     var ok = false
     inBackground({ ok = RunningGames.close(ctx, r.pkg) }) {
-        Toasts.show(if (ok) Tx.s(R.string.home_running_closed, r.shownTitle()) else Tx.s(R.string.home_running_close_failed))
+        // Done: said already by the press, so the toast doesn't pop again. Failed: that has its own sound.
+        if (ok) Toasts.show(Tx.s(R.string.home_running_closed, r.shownTitle()), quiet = true)
+        else { Sounds.error(); Toasts.show(Tx.s(R.string.home_running_close_failed)) }
         onDone()
     }
+}
+
+/** The confirming press that closes running games: its sound and feel, now. */
+fun closeCue() {
+    Sounds.closeGame()
+    Feel.confirm()
 }
 
 /**
@@ -217,7 +236,7 @@ fun closeRunning(ctx: Context, r: RunningGame, onDone: () -> Unit = {}) {
 fun closeGameAction(ctx: Context, r: RunningGame, done: () -> Unit): MenuAction =
     MenuAction("closegame", Tx.s(R.string.menus_game_close), Glyph.Close, Palette.Peach, hold = true, help = Tx.s(R.string.menus_game_close_help)) {
         done()
-        closeRunning(ctx, r) { Nav.focusTick++ }
+        closeRunning(ctx, r, cued = true) { Nav.focusTick++ }
     }
 
 /** X in the switcher: close the highlighted game (press twice). */
@@ -242,9 +261,11 @@ fun switcherCloseFocused(ctx: Context) {
 fun switcherCloseAll(ctx: Context) {
     if (RunningGames.list.isEmpty()) return
     if (!switcherConfirm.press("all", Tx.s(R.string.home_running_close_all_again))) return
+    closeCue()
     var n = 0
     inBackground({ n = RunningGames.closeAll(ctx) }) {
-        Toasts.show(if (n > 0) Tx.p(R.plurals.home_running_closed_all, n) else Tx.s(R.string.home_running_close_all_failed))
+        if (n > 0) Toasts.show(Tx.p(R.plurals.home_running_closed_all, n), quiet = true)
+        else { Sounds.error(); Toasts.show(Tx.s(R.string.home_running_close_all_failed)) }
         if (RunningGames.list.isEmpty()) Panels.close()
     }
 }
@@ -293,7 +314,10 @@ fun GameSwitcher() {
                                 onClick = { switcherCloseAll(ctx) },
                             ) {
                                 Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("✕", style = MaterialTheme.typography.displaySmall, color = Palette.Peach)
+                                    Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Palette.Peach.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                                        GlyphIcon(Glyph.Close, Palette.Peach, Modifier.size(24.dp))
+                                    }
+                                    Spacer(Modifier.height(10.dp))
                                     Text(
                                         Tx.s(if (switcherConfirm.armed == "all") R.string.home_running_close_all_armed else R.string.home_running_close_all),
                                         style = MaterialTheme.typography.titleSmall,
@@ -338,7 +362,7 @@ private fun SwitcherCard(r: RunningGame, modifier: Modifier) {
             onClick = { Panels.close(); RunningGames.resume(ctx, r) },
         ) {
             if (shown != null) GameArt(shown) else AppIcon(r.pkg, Modifier.align(Alignment.Center).size(84.dp))
-            Pill(Tx.s(R.string.home_running_pill), Palette.Mint, Modifier.align(Alignment.TopStart).padding(8.dp).darkChip())
+            LiveBadge(r, Modifier.align(Alignment.TopStart).padding(8.dp), compact = true)
             if (switcherConfirm.armed == "one:${r.pkg}") {
                 // The card's own colour, deepened, rather than a grey veil over the art.
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.lerp(color, Palette.NightDeep, 0.72f).copy(alpha = 0.88f)), contentAlignment = Alignment.Center) {
@@ -396,7 +420,7 @@ fun NowPlayingCard(r: RunningGame, target: String?) {
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ButtonHint("A", Tx.s(R.string.home_running_hint_resume), Palette.Mint)
-                        ButtonHint("Y", Tx.s(R.string.home_running_hint_close), Palette.Peach)
+                        CloseHint(r, Tx.s(R.string.home_running_hint_close))
                     }
                     Spacer(Modifier.width(6.dp))
                 }
@@ -460,7 +484,11 @@ fun NowPlayingBanner(modifier: Modifier = Modifier) {
         ) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(50))) { GameArt(game) }
             Column(Modifier.padding(start = 9.dp).widthIn(max = 300.dp)) {
-                Text(Tx.s(R.string.home_now_chip), style = MaterialTheme.typography.labelSmall, color = Palette.Mint)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiveDot(size = 6.dp)
+                    Spacer(Modifier.width(5.dp))
+                    Text(Tx.s(R.string.home_live_now), style = MaterialTheme.typography.labelSmall, color = Palette.Mint, maxLines = 1)
+                }
                 Text(game.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
@@ -478,14 +506,18 @@ fun TopBarButtons() {
         val system = SpotlightMode.activeSystem.takeIf { Nav.route == Route.Home && SpotlightMode.enabled && FolderPopup.route == null }
         if (system != null) TopChip("Search games", Palette.Sky) { SystemGameSearch.ask(system) }
         // On a system or collection opened as a page, how its games show: grid, list, carousel, shelf or case.
-        if (Nav.route is Route.System || Nav.route is Route.Collection) {
-            val view = Store.settings.look.gameView
+        // Not on This week: its board is its own, the view never applies there.
+        if (Nav.route is Route.System || (Nav.route as? Route.Collection)?.id.let { it != null && it != io.github.zahakj.tandem.ThisWeek.ID }) {
+            val view = Store.settings.look.openView
             TopChip(Tx.s(R.string.home_top_view, GameViews.firstOrNull { it.first == view }?.second ?: Tx.s(R.string.home_view_grid)), Palette.Sky) {
-                Store.updateSettings { it.copy(look = it.look.copy(gameView = nextGameView(it.look.gameView))) }
+                Store.updateSettings { it.copy(look = it.look.withView(nextGameView(it.look.openView))) }
             }
         }
-        if (Nav.route != Route.Stats) TopChip(Tx.s(R.string.home_top_stats), Palette.Butter) { Nav.go(Route.Stats) }
-        TopChip(Tx.s(R.string.home_top_quick), Palette.Lavender) { Panels.toggleQuick() }
+        // Stats and Quick only when asked for (Appearance › Top bar): Start and R2 already open them.
+        if (Store.settings.look.topShortcuts) {
+            if (Nav.route != Route.Stats) TopChip(Tx.s(R.string.home_top_stats), Palette.Butter) { Nav.go(Route.Stats) }
+            TopChip(Tx.s(R.string.home_top_quick), Palette.Lavender) { Panels.toggleQuick() }
+        }
     } }
 }
 

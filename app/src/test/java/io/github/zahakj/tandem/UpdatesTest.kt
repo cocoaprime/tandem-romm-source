@@ -31,6 +31,20 @@ class UpdatesTest {
         assertTrue(Releases.compare("1.0.0", "0.99.99") > 0)
     }
 
+    @Test fun upstreamIntegrationPreviewNeverOffersTheOlderForkRelease() {
+        val old = release("romm-0.9.5", apk = "Tandem-RoMM.apk")
+        val preview = release("romm-0.14.3-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        val stable = release("romm-0.14.3", apk = "Tandem-RoMM.apk")
+        assertEquals("0.14.3-preview.1", Releases.latest("[$old,$preview]", "0.9.5")!!.version)
+        assertNull(Releases.latest("[$old,$preview]", "0.14.3-preview.1"))
+        assertEquals("0.14.3", Releases.latest("[$old,$preview,$stable]", "0.14.3-preview.1")!!.version)
+        val next = Releases.latest("[$old,$preview,$stable]", "0.14.3-preview.1")!!
+        assertEquals("Tandem-RoMM.apk", next.apkName)
+        assertEquals(hash, Releases.sumFor("$hash  Tandem-RoMM.apk", next.apkName))
+        assertNull(Releases.latest("[$old,$preview,$stable]", "0.14.3"))
+        assertNull(Releases.latest("[$old,$preview]", "0.14.3"))
+    }
+
     @Test fun missingNumbersCountAsZero() {
         assertEquals(0, Releases.compare("0.4", "0.4.0"))
         assertEquals(0, Releases.compare("v0.4.0", "0.4.0"))

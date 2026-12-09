@@ -62,6 +62,8 @@ class BuiltInApp(
 ) {
     val key: String get() = "tandem:$id"
     val title: String get() = Tx.s(titleRes)
+    /** Its English name, which search also finds it by (the search keyboard types Latin letters). */
+    val titleEn: String get() = Tx.en(titleRes)
     val blurb: String get() = Tx.s(blurbRes)
     val art: TileArt get() = TileArt.Tandem(icon, color)
 }
@@ -82,6 +84,12 @@ object BuiltInApps {
         BuiltInApp("upnext", R.string.apps_upnext_title, R.string.apps_upnext_blurb, TIcon.UpNext, Color(0xFF4F8CF2)) { Nav.go(Route.Tool("upnext")) },
         BuiltInApp("files", R.string.apps_files_title, R.string.apps_files_blurb, TIcon.Files, Color(0xFF7C8AA8)) { Nav.go(Route.Tool("files")) },
         BuiltInApp("pad", R.string.apps_pad_title, R.string.apps_pad_blurb, TIcon.Controller, Color(0xFF4FBF6A)) { Nav.go(Route.Tool("pad")) },
+        // Memory and storage: what runs and what fills the handheld (SystemApp.kt). Off the home grid until put there.
+        BuiltInApp(SystemUi.ID, R.string.system_app_title, R.string.system_app_blurb, TIcon.System, Color(0xFF3FA7C9), onHome = false) { SystemUi.open(SystemUi.tab) },
+        // Tandem Pass's Plaza (PlazaScreen.kt): everyone you passed; Me first while there is no Me.
+        BuiltInApp(PlazaUi.ID, R.string.plaza_app_title, R.string.plaza_app_blurb, TIcon.Plaza, Color(0xFFEF7F7A)) { PlazaUi.open() },
+        // The Handbook: the guide, read here (HandbookScreen.kt). Off the home grid until put there; in the dock of a new Tandem.
+        BuiltInApp(HandbookUi.ID, R.string.handbook_title, R.string.handbook_blurb, TIcon.Handbook, Color(0xFFE0789F), onHome = false) { HandbookUi.open() },
         BuiltInApp("settings", R.string.apps_settings_title, R.string.apps_settings_blurb, TIcon.Gear, Color(0xFF8A94B8), onHome = false) { Nav.go(Route.Settings) },
     )
 
@@ -99,6 +107,10 @@ fun ToolScreen(route: Route.Tool) {
         "upnext" -> UpNextScreen()
         "files" -> FilesScreen()
         "pad" -> ControllerTestScreen()
+        SystemUi.ID -> SystemScreen()
+        PlazaUi.ID -> PlazaScreen()
+        HandbookUi.ID -> HandbookScreen()
+        MeEditor.ROUTE_ID -> MeEditorScreen()
         else -> PipNote(Tx.s(R.string.apps_gone_title), Tx.s(R.string.apps_gone), mood = 2)
     }
 }
@@ -126,11 +138,14 @@ fun ToolScaffold(
                     .graphicsLayer { shape = RoundedCornerShape(22.dp); clip = true; shadowElevation = 14f * density; spotShadowColor = app.color },
             ) { TandemIconTile(app.icon, app.color) }
             Spacer(Modifier.height(6.dp))
-            Text(app.title, Modifier.riseIn(app.id, 0, 12.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(app.blurb, Modifier.riseIn(app.id, 1, 12.dp), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Pill(subtitle, app.color)
+            // The words and the hints sit on cards that read on any wallpaper (Legible.kt).
+            LegibleSurface(Modifier.fillMaxWidth(), padding = 12.dp) { l ->
+                Text(app.title, Modifier.riseIn(app.id, 0, 12.dp), style = MaterialTheme.typography.headlineSmall, color = l.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(app.blurb, Modifier.riseIn(app.id, 1, 12.dp), style = MaterialTheme.typography.bodyMedium, color = l.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) { Spacer(Modifier.height(6.dp)); Pill(subtitle, app.color) }
+            }
             Spacer(Modifier.weight(1f))
-            hints()
+            LegibleSurface(Modifier.fillMaxWidth(), padding = 12.dp) { hints() }
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f).fillMaxHeight()) { content() }

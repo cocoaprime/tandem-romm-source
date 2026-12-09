@@ -57,4 +57,153 @@
     <string name="whatsnew_090_share_title">シェアして、聴いて、感じて</string>
     <string name="whatsnew_090_share_body">自分のスタイルをファイルやリンク、QRコードで送ったり、コミュニティのギャラリーからもらったり。さらに、コトコトの深いキーボード音と、カーソルが動くたびの軽い振動もどうぞ。</string>
     <string name="whatsnew_090_share_short">シェアとコトコト</string>
+
+    <!-- 0.10 のスライド -->
+    <string name="whatsnew_0100_tagline">選んで、回して、すっきり整理</string>
+
+    <string name="whatsnew_0100_week_title">今週のおすすめ、届きました</string>
+    <string name="whatsnew_0100_week_body">毎週月曜、ライブラリから選んだゲームのボードが届きます。「前回の続きから」「クリアまであと少し」「今夜サクッと」と理由つき。Xで段を引き直し、Yで「興味なし」。</string>
+    <string name="whatsnew_0100_week_short">今週のおすすめ</string>
+
+    <string name="whatsnew_0100_surprise_title">おまかせは、くるくるリールで</string>
+    <string name="whatsnew_0100_surprise_body">Selectでパッケージのリールが回り、遊ぶゲームでピタッと止まります。まずは今週のおすすめから。どのボタンでも止められます。</string>
+    <string name="whatsnew_0100_surprise_short">おまかせ</string>
+
+    <string name="whatsnew_0100_discs_title">ディスクが何枚でも、ひとつのゲーム</string>
+    <string name="whatsnew_0100_discs_body">複数ディスクのゲームはタイル1枚にまとまりました。エミュレーターが.m3uを欲しがるなら、設定 › ライブラリとアートでディスクの隣に書き出せます。</string>
+    <string name="whatsnew_0100_discs_short">複数ディスク</string>
+
+    <string name="whatsnew_0100_smart_title">並び順、かしこく</string>
+    <string name="whatsnew_0100_smart_body">名前は「The」を除いて並び、お気に入りを先頭にもできます。スマートフォルダには評価、開発元、発売元、プレイ時間、最後に遊んだ日の条件と、「すべて」「どれか」が加わりました。</string>
+    <string name="whatsnew_0100_smart_short">並び順と条件</string>
+
+    <string name="whatsnew_0100_search_title">検索に絞り込み</string>
+    <string name="whatsnew_0100_search_body">検索で上を押すと、機種、ジャンル、年、評価、ステータス、プレイ、お気に入りで絞り込めます。何も入力しなければ、ライブラリ全体を眺められます。</string>
+    <string name="whatsnew_0100_search_short">絞り込み</string>
+
+    <string name="whatsnew_0100_ra_title">実績を、じっくり</string>
+    <string name="whatsnew_0100_ra_body">RetroAchievementsの実績一覧をまるごと。絞り込み、並び替え、プレイヤーのヒントつきで、遊んでいる間はもう一方の画面にも。ディスクのゲームはハッシュで照合します。</string>
+    <string name="whatsnew_0100_ra_short">RetroAchievements</string>
+
+    <string name="whatsnew_0100_settings_title">設定がひと目でわかる</string>
+    <string name="whatsnew_0100_settings_body">設定は8枚のタイルから。どれも中身を映す小さな動くスケッチつきです。困ったときは「不具合を報告」で、パソコンなしでレポートを保存できます。</string>
+    <string name="whatsnew_0100_settings_short">設定</string>
+
+    <string name="whatsnew_0100_music_title">ほっこり新BGM</string>
+    <string name="whatsnew_0100_music_body">ライブラリを眺めるお供に、やさしくてあたたかい新しいBGM。毛布みたいにくるんでくれます。設定 › サウンドとBGMで音量を上げてどうぞ。</string>
+    <string name="whatsnew_0100_music_short">BGM</string>
+
+    <string name="whatsnew_0110_tagline">ばったり、こんにちは</string>
+    <string name="whatsnew_0110_pass_title">「ばったり」で出会おう</string>
+    <string name="whatsnew_0110_pass_body">ほかの Tandem とばったり会うと、カードを交換。キャラ、あいさつ、お気に入りのゲームが届きます。使うのは Bluetooth だけ。設定 › プレイとシステム › ばったり でオンにするまではオフです。</string>
+    <string name="whatsnew_0110_pass_short">ばったり</string>
+
+    <string name="whatsnew_0110_plaza_title">ひろば</string>
+    <string name="whatsnew_0110_plaza_body">ばったり会った人たちは、小さな町のひろばに集まります。おさんぽ、おしゃべり、ベンチでひと休み、そして手をふってくれることも。手をふり返すと、次に会ったときに届きます。</string>
+    <string name="whatsnew_0110_plaza_short">ひろば</string>
+
+    <string name="whatsnew_0110_me_title">自分をつくろう</string>
+    <string name="whatsnew_0110_me_body">「わたし」はキャラづくりの場所。顔、目、髪型、帽子、服などを、もっと親しみやすく描き直しました。迷ったら X でおまかせ、Y でひとつ戻せます。</string>
+    <string name="whatsnew_0110_me_short">わたし</string>
+
+    <string name="whatsnew_0110_grooves_title">新しいグルーヴが3つ</string>
+    <string name="whatsnew_0110_grooves_body">前のBGMに代わって Plaza、Lagoon、Terrace が登場。マリンバ、カリンバ、はじく弦の、ゆるくて心地いいBGMで、Tandem の中で作った音楽です。設定 › サウンドとBGM で選べます。</string>
+    <string name="whatsnew_0110_grooves_short">グルーヴ</string>
+
+    <string name="whatsnew_0110_glyphs_title">設定ひとつに、アイコンひとつ</string>
+    <string name="whatsnew_0110_glyphs_body">設定のホームは1列3つの、ゆったりしたタイルに。どの設定にも専用の小さなアイコンがついて、ひと目で見つかります。</string>
+    <string name="whatsnew_0110_glyphs_short">設定アイコン</string>
+
+    <string name="whatsnew_0110_switch_title">Switch のセーブはひとつ</string>
+    <string name="whatsnew_0110_switch_body">両方の Peanuts アプリでビルドしたゲームは、いつも最新の公式 Peanuts Native で遊ぶようになりました。もう一方のセーブも、ちゃんと引き継がれます。</string>
+    <string name="whatsnew_0110_switch_short">Switch のセーブ</string>
+
+    <string name="whatsnew_0110_steady_title">カーソルがぶれない</string>
+    <string name="whatsnew_0110_steady_body">「今週のおすすめ」で段を引き直しても、カーソルはその場に。カーソルが端で切れることもなくなり、文字をおさめるときに落ちる不具合も直しました。</string>
+    <string name="whatsnew_0110_steady_short">修正</string>
+
+    <!-- 0.12 -->
+    <string name="whatsnew_0120_tagline">中身まで、まるわかり</string>
+
+    <string name="whatsnew_0120_monitor_title">中央ボタンで Tandem のパネル</string>
+    <string name="whatsnew_0120_monitor_body">どのゲームの上にも Tandem のパネルが開きます。本当に画面に届いたフレーム、ゲームの足を引っぱっているもの、それを見て表情を変える Pip。パフォーマンス、ファン、明るさ、音量もすぐそばに。長押しで下の画面を消せます。</string>
+    <string name="whatsnew_0120_monitor_short">モニター</string>
+
+    <string name="whatsnew_0120_system_title">メモリとストレージ</string>
+    <string name="whatsnew_0120_system_body">システムアプリで、いま動いているアプリと、ストレージを埋めているものがひと目でわかります。いらないものを閉じて、大きなファイルや古いキャッシュを見つけて、空きを作ろう。</string>
+    <string name="whatsnew_0120_system_short">システム</string>
+
+    <string name="whatsnew_0120_radios_title">つながりがひと目で</string>
+    <string name="whatsnew_0120_radios_body">Wi-Fi と Bluetooth は、つながっていれば緑、つながっていなければグレー。タイルで A を長押しすると近くの接続先が出ます。ネットワークは 1 つにつき 1 行、電波の強い順で、検索や並び順と絞り込みも使えます。その場で接続やペアリングができます。</string>
+    <string name="whatsnew_0120_radios_short">Wi-Fi と Bluetooth</string>
+
+    <string name="whatsnew_0120_findart_title">アート探しが、もっと鮮明に</string>
+    <string name="whatsnew_0120_findart_body">ゲームの編集画面は「アートを探す」から。取得元にパッケージ、キービジュアル、ロゴを聞いて、見つかったものを教えてくれます。画像は両方の画面でくっきり見える大きさで届くようになりました。</string>
+    <string name="whatsnew_0120_findart_short">アートを探す</string>
+
+    <string name="whatsnew_0120_keys_title">アートのキーをワンタッチで</string>
+    <string name="whatsnew_0120_keys_body">「キーを取得」で取得元のページがブラウザで開きます。キーをコピーして戻れば、「コピーしたキーを使う」で入力完了。Tandem がすぐに試します。</string>
+    <string name="whatsnew_0120_keys_short">アートのキー</string>
+
+    <string name="whatsnew_0120_switch_title">Switch のパッケージもゲームに</string>
+    <string name="whatsnew_0120_switch_body">Peanuts Native が .nup パッケージとしてだけ持っているゲームも、ライブラリに並んでタイトル ID で起動します。ダンプとパッケージの両方があるゲームは、ひとつだけ表示されます。</string>
+    <string name="whatsnew_0120_switch_short">Switch パッケージ</string>
+
+    <string name="whatsnew_0120_icon_title">Pip のどアップ</string>
+    <string name="whatsnew_0120_icon_body">Tandem のアイコンが新しくなりました。Pip の顔をアップで。ランチャーがどんな形に切り抜いてもぴったりで、テーマアイコンをオンにすればテーマの色になじみます。</string>
+    <string name="whatsnew_0120_icon_short">新しいアイコン</string>
+
+    <!-- 0.13 -->
+    <string name="whatsnew_0130_tagline">どのゲームも、いちばんいい顔で</string>
+
+    <string name="whatsnew_0130_covers_title">どの画面でも、ベストな一枚</string>
+    <string name="whatsnew_0130_covers_body">グリッド、カルーセル、スポットライト、本棚、Yのカード。どこでも、その場所にいちばん合うゲームの画像を枠いっぱいに切り抜いて表示します。引き伸ばしてぼやけることはもうありません。小さな画像は、自分をぼかした背景の上にまるごと表示。描き足したケースの帯はなくなり、Switch 2のパッケージスキャンもカードいっぱいに収まります。</string>
+    <string name="whatsnew_0130_covers_short">パッケージ</string>
+
+    <string name="whatsnew_0130_console_title">コンソールを一新</string>
+    <string name="whatsnew_0130_console_body">上にはタブ（つづきから、機種、コレクション）が並び、L1とR1で切り替えます。選んだゲームはキービジュアルの上に大きく、情報や紹介文と一緒に。タブごとに1列です。機種の上でAを押すと、コンソールがその機種の世界に早変わり。機種の色、アート、専用のタブまでそろいます。Bで戻ります。</string>
+    <string name="whatsnew_0130_console_short">コンソール</string>
+
+    <string name="whatsnew_0130_carousel_title">カルーセルは映画館</string>
+    <string name="whatsnew_0130_carousel_body">ゲームは1本ずつ。アートが画面いっぱいに広がり、真ん中に箱。L1とR1で次のリール（最近、すべて、機種ごと、コレクションごと）へ。Xで箱をくるりと裏返せば、紹介文、情報、スクリーンショット、プレイ記録が読めます。</string>
+    <string name="whatsnew_0130_carousel_short">カルーセル</string>
+
+    <string name="whatsnew_0130_library_title">リストはライブラリに</string>
+    <string name="whatsnew_0130_library_body">すべてのゲームを、ぎゅっと詰まった1つのリストで。機種、ジャンル、年代、評価、ステータス、プレイ、お気に入りで絞り込めます。L1とR1で並び順を変え、L2とR2で頭文字ジャンプ、Xで表示中のゲームから検索。横には選んだゲームのアート、情報、紹介文、プレイ記録が並びます。</string>
+    <string name="whatsnew_0130_library_short">ライブラリ</string>
+
+    <string name="whatsnew_0130_spotlight_title">スポットライトとステージ</string>
+    <string name="whatsnew_0130_spotlight_body">スポットライトのレールには大きなパッケージと、省略なしのタイトル。ロゴ、タグ、紹介文、情報、プレイ記録は、ゲームのアートの上にそのまま載ります。ステージではXでページ内のゲームをさがせます。数文字打ってAを押せば、列の中のそのゲームへひとっとび。</string>
+    <string name="whatsnew_0130_spotlight_short">スポットライトとステージ</string>
+
+    <string name="whatsnew_0130_shortcut_title">モニターを好きなボタンで</string>
+    <string name="whatsnew_0130_shortcut_body">設定 › 2画面 › Tandem モニター › モニターを開くボタン。Thorの中央ボタンのほか、「ボタンを選ぶ…」で好きなボタンを、押す・2回押す・長押しのどれかで使えます。2回押しなら、1回目はいつもどおりゲームに届きます。Retroid Pocketのように中央ボタンのない携帯機でも、これで開けるようになりました。</string>
+    <string name="whatsnew_0130_shortcut_short">モニターのボタン</string>
+
+    <string name="whatsnew_0130_calm_title">モニター、おだやかに</string>
+    <string name="whatsnew_0130_calm_body">目標はゲーム自身のリズム。60fpsのゲームが25に落ちたら「25 / 60、遅れ気味」と表示します。ピップの表情はめったに変わらず、変わるのは理由がしばらく続いたときだけ。気分は4秒続いてはじめて決まり、表情は最低9秒そのまま。fpsの表示は、上に重なるウィンドウではなく、下画面のトップバーの中、バッテリーの隣に移りました。</string>
+    <string name="whatsnew_0130_calm_short">おだやかなモニター</string>
+    <!-- 0.14 -->
+    <string name="whatsnew_0140_tagline">ゲームのとなりに、ぜんぶそろう</string>
+    <string name="whatsnew_0140_companion_title">おとも、まるごと新しく</string>
+    <string name="whatsnew_0140_companion_body">プレイ中の下画面に「ゲーム」と「おとも」の2つのタブ。おともにはモニター、スクショやメモ、よく使うアプリの列がそろい、ヘッダーには「ゲームを終了」。ピップも一緒に遊んでいます。</string>
+    <string name="whatsnew_0140_companion_short">おとも</string>
+    <string name="whatsnew_0140_middle_title">ボタンひとつ、正直なfps</string>
+    <string name="whatsnew_0140_middle_body">中央ボタン（AYN Thor）か、モニター用に選んだボタンを押すと、ゲームの下画面とおともが入れ替わります。Thorでは長押しで画面が暗くなります。モニターはGameNativeも含めてどのエミュレーターも計測し、2回表示されたフレームは1回と数えます。</string>
+    <string name="whatsnew_0140_middle_short">中央ボタン</string>
+    <string name="whatsnew_0140_handbook_title">ガイドブック</string>
+    <string name="whatsnew_0140_handbook_body">ガイドのすべてを携帯機の上で。パッドで読めて、ネット接続もいりません。ドックにいつでもあり、設定の上でY（くわしく）を押せば、その項目の行がすぐ開きます。</string>
+    <string name="whatsnew_0140_handbook_short">ガイドブック</string>
+    <string name="whatsnew_0140_console_title">やめたところから</string>
+    <string name="whatsnew_0140_console_body">ゲームを起動したままTandemに戻ると、コンソールがそのゲームでお出迎え。「いまプレイ中」と経過時間がライブで進み、A 再開とY ゲームを終了が大きく並びます。</string>
+    <string name="whatsnew_0140_console_short">プレイ中のまま</string>
+    <string name="whatsnew_0140_story_title">紹介文がひとりでに</string>
+    <string name="whatsnew_0140_story_body">ゲームの上で少し待つと、長い紹介文がゆっくり最後まで流れて、また戻ります。「続きを読む」が続きの合図。R3かタップで全文が読めます。どのレイアウトでも。</string>
+    <string name="whatsnew_0140_story_short">長い紹介文</string>
+    <string name="whatsnew_0140_art_title">アートはここにまとめて</string>
+    <string name="whatsnew_0140_art_body">「ゲームを編集 › アート」に、ゲームの画像と2つの画面がまとまりました。画面ごとに選ぶか、Tandemにおまかせ。選んだ画像はすぐどこにでも反映されます。</string>
+    <string name="whatsnew_0140_art_short">アート</string>
+    <string name="whatsnew_0140_ps4_title">ようこそ、PS4</string>
+    <string name="whatsnew_0140_ps4_body">新しい機種、PlayStation 4。Bachata S4で遊べます。ゲームごとに小さなショートカットファイルを1つ置けば、詳細はScreenScraperから。</string>
+    <string name="whatsnew_0140_ps4_short">PS4</string>
 </resources>

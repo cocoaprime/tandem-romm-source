@@ -127,7 +127,18 @@
      "extras": {
       "companion": "hidden"
      },
-     "store": "https://github.com/ZahakJ/eden-duo",
+     "store": "https://github.com/igawa6/eden-duo",
+     "note": "Eden with game companions on the second screen; Tandem shows them on demand"
+    },
+    {
+     "name": "Eden Duo",
+     "component": "dev.igawa6.edenduo/org.yuzu.yuzu_emu.activities.EmulationActivity",
+     "action": "android.nfc.action.TECH_DISCOVERED",
+     "game": "data",
+     "extras": {
+      "companion": "hidden"
+     },
+     "store": "https://github.com/igawa6/eden-duo",
      "note": "Eden with game companions on the second screen; Tandem shows them on demand"
     },
     {
@@ -150,6 +161,35 @@
      "component": "dev.nxnative.android.peanuts.plus/dev.peanuts.launch.LaunchActivity",
      "game": "none",
      "note": "A build of Peanuts Native with more game profiles, beside the release (PeanutsNative.kt)"
+    }
+   ]
+  },
+  {
+   "id": "switch2",
+   "name": "Nintendo Switch 2",
+   "short": "Switch 2",
+   "folders": [
+    "switch2"
+   ],
+   "extensions": [],
+   "art": [
+    "switch2",
+    "switch"
+   ],
+   "players": [
+    {
+     "name": "Banana Native",
+     "component": "dev.bananative.android/dev.bananative.android.Launch",
+     "action": "",
+     "game": "extra-path:game",
+     "store": "https://git.eden-emu.dev/moceure/BananaNative/releases",
+     "note": "Switch 2 games run natively from a .nup package or an unpacked dump; starts at once when the game is prepared, else opens Banana Native to prepare it"
+    },
+    {
+     "name": "Peanuts Native+",
+     "component": "dev.nxnative.android.peanuts.plus/dev.peanuts.launch.LaunchActivity",
+     "game": "none",
+     "note": "A build of Peanuts Native with more game profiles; a Switch 2 game it has built plays there (PeanutsNative.kt)"
     }
    ]
   },
@@ -721,6 +761,32 @@
        }
       }
      }
+    }
+   ]
+  },
+  {
+   "id": "ps4",
+   "name": "PlayStation 4",
+   "short": "PS4",
+   "folders": [
+    "ps4"
+   ],
+   "extensions": [
+    "ps4"
+   ],
+   "players": [
+    {
+     "name": "Bachata S4",
+     "component": "com.bachatas4.android.github/com.bachatas4.android.DirectLaunchActivity",
+     "action": "android.intent.action.MAIN",
+     "game": "none",
+     "extensions": [
+      "ps4"
+     ],
+     "extras": {
+      "game_id": "{file.id}"
+     },
+     "store": "https://github.com/JICA98/Bachata-S4/releases"
     }
    ]
   },

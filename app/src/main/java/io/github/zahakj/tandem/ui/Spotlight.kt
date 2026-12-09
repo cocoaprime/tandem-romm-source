@@ -476,6 +476,14 @@ private fun GameSpot(s: Spot, game: Game, shift: () -> Float, front: () -> Float
                 if (meta.favorite) Pill("♥", Palette.Peach, Modifier.darkChip())
                 GameExtrasBadges(game, Modifier.darkChip())
             }
+            // On This week's board: why it is there, large, with the facts behind it, in place of the credits and story.
+            if (WeekBoardOn.pickOf(game) != null) {
+                Column(
+                    Modifier.widthIn(max = textW).padding(top = 10.dp).riseIn(game.key, delayMs = 360, distance = 12.dp, fromScale = 0.97f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) { WeekReason(game, onArt = true, large = true) }
+                return@Column
+            }
             val credits = remember(meta, Lang.revision.intValue) { creditsLine(meta) }
             if (credits != null) {
                 Text(
@@ -483,12 +491,14 @@ private fun GameSpot(s: Spot, game: Game, shift: () -> Float, front: () -> Float
                     style = MaterialTheme.typography.labelLarge.onArt(), color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            val intro = remember(meta.description) { meta.description?.replace(Spaces, " ")?.trim()?.takeIf { it.isNotEmpty() } }
+            val intro = remember(meta.description) { storyLine(meta.description) }
             if (intro != null) {
-                Text(
-                    intro, Modifier.widthIn(max = textW).padding(top = 6.dp).riseIn(game.key, delayMs = 420, distance = 12.dp, fromScale = 0.97f),
-                    style = MaterialTheme.typography.bodyLarge.onArt(), color = Color.White.copy(alpha = 0.92f),
-                    maxLines = if (wide) 3 else 4, overflow = TextOverflow.Ellipsis,
+                // A few whole lines; the rest scrolls by itself once the highlight rests, and R3 or a tap reads it all.
+                ClippedStory(
+                    intro, MaterialTheme.typography.bodyLarge.onArt().copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                    Color.White.copy(alpha = 0.92f),
+                    Modifier.widthIn(max = textW).padding(top = 6.dp).riseIn(game.key, delayMs = 420, distance = 12.dp, fromScale = 0.97f),
+                    game = game, lines = if (wide) 3 else 4,
                 )
             }
         }
@@ -610,7 +620,7 @@ private fun NameCard(title: String, detail: String, modifier: Modifier, blurb: S
 
 /** Battery and time, in a small pill. */
 @Composable
-private fun StatusPill(modifier: Modifier) {
+internal fun StatusPill(modifier: Modifier) {
     val ctx = LocalContext.current
     val now by rememberMinute()
     val battery by produceState(-1) {
@@ -628,6 +638,7 @@ private fun StatusPill(modifier: Modifier) {
     ) {
         // Tandem's logo: Pip, blinking and glancing the way you move.
         Pip(30.dp, bounce = false)
+        RadioStatusIcons(18.dp)
         if (battery >= 0 && look.battery) {
             BatteryIcon(battery, if (battery <= 20) Palette.Peach else Palette.Mint, Modifier.size(18.dp))
             Text(Tx.s(R.string.common_percent, battery), style = MaterialTheme.typography.titleSmall, color = if (battery <= 20) Palette.Peach else Palette.Mint, maxLines = 1)
@@ -666,6 +677,14 @@ private fun SpotHints(s: Spot, modifier: Modifier) {
             ButtonHint("A", Tx.s(if (IconGrid.moving?.carried == true) R.string.home_spot_hint_paste else R.string.home_spot_hint_add), Palette.Mint)
             ButtonHint("Y", Tx.s(R.string.home_spot_hint_options), Palette.Butter)
             if (ScreenRoles.xSwaps()) ButtonHint("X", Tx.s(R.string.home_spot_hint_swap), Palette.Sky)
+        } else if (s.game != null && WeekBoardOn.pickOf(s.game) != null) {
+            // On This week's board: its own buttons (X re-rolls the row there, never swaps the screens).
+            val resumable = RunningGames.list.any { it.game?.key == s.game.key }
+            ButtonHint("A", Tx.s(if (resumable) R.string.home_spot_hint_resume else R.string.home_spot_hint_play), Palette.Mint)
+            ButtonHint("X", Tx.s(R.string.week_hint_reroll), Palette.Sky)
+            ButtonHint("Y", Tx.s(R.string.home_spot_hint_options), Palette.Butter)
+            // As a page L1 / R1 still flip to the lists either side; in a popup they do nothing.
+            if (!WeekBoardOn.popup) ListSwitchHint()
         } else {
             val resumable = s.game != null && RunningGames.list.any { it.game?.key == s.game.key }
             ButtonHint("A", Tx.s(if (s.game == null) R.string.home_spot_hint_open else if (resumable) R.string.home_spot_hint_resume else R.string.home_spot_hint_play), Palette.Mint)

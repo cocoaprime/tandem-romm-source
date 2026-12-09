@@ -31,7 +31,7 @@ import kotlin.math.sin
 
 enum class TIcon {
     // Built-in apps
-    Gallery, Journal, Notes, Themes, Stats, Trophy, UpNext, Files, Controller, Gear,
+    Gallery, Journal, Notes, Themes, Stats, Trophy, UpNext, Files, Controller, Gear, Plaza, System, Handbook,
     // Collections
     Heart, Flame, NewBox, Rewind, Sprout, Genres, AllApps, Week,
     // Genres
@@ -128,6 +128,32 @@ fun DrawScope.drawTIcon(icon: TIcon, s: Float, ink: Color, cut: Color) {
     // Details punched into a filled shape: the tile colour, or (on a transparent glyph) just left out.
     fun punch(block: () -> Unit) { if (hole != Color.Transparent) block() }
     when (icon) {
+        TIcon.Handbook -> {
+            // Pip peeking over an open book, reading: the handbook.
+            if (hole == Color.Transparent) rect(4.5f, 2f, 15f, 9.6f, 3.2f, fill = false) else rect(4.5f, 2f, 15f, 9.6f, 3.2f)
+            punch { rect(6.4f, 3.8f, 11.2f, 6f, 1.8f, c = hole) }
+            circle(9.7f, 7.4f, 1f); circle(14.3f, 7.4f, 1f)
+            rect(9.6f, 11.4f, 4.8f, 1.8f, 0.9f)
+            poly(12f, 15.4f, 7f, 13.4f, 2.2f, 14.3f, 2.2f, 21.8f, 7f, 20.9f, 12f, 22.8f)
+            poly(12f, 15.4f, 17f, 13.4f, 21.8f, 14.3f, 21.8f, 21.8f, 17f, 20.9f, 12f, 22.8f, c = ink.copy(alpha = ink.alpha * 0.8f))
+            punch {
+                line(4.6f, 16.4f, 9.4f, 17.6f, hole, 1.1f * u); line(4.6f, 19f, 9.4f, 20.2f, hole, 1.1f * u)
+                line(14.6f, 17.6f, 19.4f, 16.4f, hole, 1.1f * u); line(14.6f, 20.2f, 19.4f, 19f, hole, 1.1f * u)
+            }
+        }
+        TIcon.Plaza -> {
+            // Two friends side by side, the smaller one waving: the people you passed.
+            circle(8.2f, 7.6f, 4.3f)
+            rect(2.5f, 13.2f, 11.4f, 9f, 4.5f)
+            circle(16.8f, 10f, 3.5f)
+            rect(12.6f, 15f, 8.6f, 7.2f, 3.6f)
+            line(20.4f, 15.6f, 22f, 11.6f, w = 2.3f * u)
+            punch {
+                circle(6.8f, 7.4f, 0.75f, c = hole); circle(9.6f, 7.4f, 0.75f, c = hole)
+                circle(15.7f, 9.8f, 0.6f, c = hole); circle(17.9f, 9.8f, 0.6f, c = hole)
+                line(12.4f, 15.2f, 12.4f, 22f, hole, 0.9f * u)
+            }
+        }
         TIcon.Gallery -> {
             rect(2.5f, 4f, 19f, 16f, 3.5f)
             punch { rect(4.5f, 6f, 15f, 12f, 2f, c = hole) }
@@ -176,6 +202,16 @@ fun DrawScope.drawTIcon(icon: TIcon, s: Float, ink: Color, cut: Color) {
         TIcon.Files -> {
             poly(2.5f, 6f, 2.5f, 20f, 21.5f, 20f, 21.5f, 8f, 11.5f, 8f, 9.5f, 5f, 2.5f, 5f)
             punch { rect(6f, 11f, 12f, 1.8f, 0.9f, c = hole); rect(6f, 14.6f, 8f, 1.8f, 0.9f, c = hole) }
+        }
+        TIcon.System -> {
+            // A chip with its pins, a little meter punched into it: what runs and what fills the handheld.
+            for (k in 0 until 3) {
+                val o = 8.2f + k * 3.8f
+                line(o, 2.6f, o, 5.5f); line(o, 18.5f, o, 21.4f); line(2.6f, o, 5.5f, o); line(18.5f, o, 21.4f, o)
+            }
+            rect(5f, 5f, 14f, 14f, 3.2f)
+            if (hole == Color.Transparent) rect(5f, 5f, 14f, 14f, 3.2f, fill = false)
+            punch { rect(8f, 12.5f, 2.2f, 3.5f, 0.8f, c = hole); rect(10.9f, 9.5f, 2.2f, 6.5f, 0.8f, c = hole); rect(13.8f, 11f, 2.2f, 5f, 0.8f, c = hole) }
         }
         TIcon.Gear -> {
             for (k in 0 until 8) rotate(k * 45f, p(12f, 12f)) { rect(10.1f, 1.6f, 3.8f, 5f, 1.2f) }

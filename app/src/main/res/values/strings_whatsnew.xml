@@ -81,4 +81,165 @@
     <string name="whatsnew_090_share_title">Share it, hear it, feel it</string>
     <string name="whatsnew_090_share_body">Send your look as a file, a link or a QR code, or grab one from the community gallery. Then try Thock\'s deep keyboard sounds and a light buzz on every move.</string>
     <string name="whatsnew_090_share_short">Share &amp; Thock</string>
+
+    <!-- The 0.10 deck. "short" is the slide's name on the dots and the other screen: keep it very short. -->
+    <!-- Under "Tandem 0.10" at the top of the deck. -->
+    <string name="whatsnew_0100_tagline">Picked, spun and sorted</string>
+
+    <string name="whatsnew_0100_week_title">This week, picked for you</string>
+    <string name="whatsnew_0100_week_body">Every Monday, a board of games from your own shelves, each with its reason: pick up where you left off, almost there, short tonight. X re-rolls a row, Y says Not for me.</string>
+    <string name="whatsnew_0100_week_short">This week</string>
+
+    <string name="whatsnew_0100_surprise_title">Surprise me, with a spin</string>
+    <string name="whatsnew_0100_surprise_body">Select spins a reel of covers that lands on something to play, from this week\'s picks first. Any button stops the reel.</string>
+    <string name="whatsnew_0100_surprise_short">Surprise me</string>
+
+    <string name="whatsnew_0100_discs_title">Many discs, one game</string>
+    <string name="whatsnew_0100_discs_body">A game on several discs is one tile now. Your emulator wants an .m3u? Settings › Library &amp; art writes one beside the discs.</string>
+    <string name="whatsnew_0100_discs_short">Multi-disc</string>
+
+    <string name="whatsnew_0100_smart_title">Sorted, smarter</string>
+    <string name="whatsnew_0100_smart_body">Names sort without “The”, favourites can come first, and smart folders learn rating, developer, publisher, play time and last played, with All or Any.</string>
+    <string name="whatsnew_0100_smart_short">Sorting &amp; rules</string>
+
+    <string name="whatsnew_0100_search_title">Search, with filters</string>
+    <string name="whatsnew_0100_search_body">Press Up in search for system, genre, year, rating, status, played and favourites. Type nothing and they browse your whole library.</string>
+    <string name="whatsnew_0100_search_short">Search filters</string>
+
+    <string name="whatsnew_0100_ra_title">Achievements, up close</string>
+    <string name="whatsnew_0100_ra_body">A RetroAchievements game\'s whole list, with filters, sorts and players\' hints, on the other screen while you play too. Disc games now match by their hash.</string>
+    <string name="whatsnew_0100_ra_short">RetroAchievements</string>
+
+    <string name="whatsnew_0100_settings_title">Settings, at a glance</string>
+    <string name="whatsnew_0100_settings_body">Settings opens on eight tiles, each with a tiny live sketch of what\'s inside. Something odd? Send a bug report saves one for you, no computer needed.</string>
+    <string name="whatsnew_0100_settings_short">Settings</string>
+
+    <!-- The last slide: Plaza, the new default soundtrack, its two sister grooves (Lagoon, Terrace) and the jingle for
+         good news. Plaza, Lagoon and Terrace are names: they stay as they are. -->
+    <string name="whatsnew_0100_music_title">A new cozy soundtrack</string>
+    <string name="whatsnew_0100_music_body">Fresh music to browse by, soft and warm, like a blanket for your library. Turn it up in Settings › Sound &amp; music.</string>
+    <string name="whatsnew_0100_music_short">Soundtrack</string>
+
+    <!-- 0.11: Bump, the Plaza, Me, three new grooves, an icon for every setting, Switch saves, and the quieter fixes.
+         Bump is the feature's name: use the word your glossary chose for it. Plaza, Lagoon and Terrace are the
+         soundtracks' names and stay as they are; Peanuts Native is an app's name. -->
+    <string name="whatsnew_0110_tagline">Bump into new friends</string>
+    <string name="whatsnew_0110_pass_title">Bump into people</string>
+    <string name="whatsnew_0110_pass_body">Pass another Tandem and you swap cards: your character, a greeting, a favourite game. Bluetooth only, and off until you turn it on in Settings › Play &amp; system › Bump.</string>
+    <string name="whatsnew_0110_pass_short">Bump</string>
+
+    <string name="whatsnew_0110_plaza_title">The Plaza</string>
+    <string name="whatsnew_0110_plaza_body">Everyone you bump into ends up in a little town square. They stroll, chat, sit on the benches and wave. Wave back, and they get it the next time you meet.</string>
+    <string name="whatsnew_0110_plaza_short">Plaza</string>
+
+    <string name="whatsnew_0110_me_title">Make yourself</string>
+    <string name="whatsnew_0110_me_body">Me is where you make your character: face, eyes, hairstyles, hats, outfits and more, all redrawn friendlier. Stuck? X picks something at random, Y takes it back.</string>
+    <string name="whatsnew_0110_me_short">Me</string>
+
+    <string name="whatsnew_0110_grooves_title">Three new grooves</string>
+    <string name="whatsnew_0110_grooves_body">Plaza, Lagoon and Terrace replace the old soundtracks: easy background grooves on marimba, kalimba and plucked strings, made right in Tandem. Pick one in Settings › Sound &amp; music.</string>
+    <string name="whatsnew_0110_grooves_short">Grooves</string>
+
+    <string name="whatsnew_0110_glyphs_title">Every setting, its own icon</string>
+    <string name="whatsnew_0110_glyphs_body">The Settings home has roomier tiles, three to a row, and every setting has a little icon of its own, so you spot it at a glance.</string>
+    <string name="whatsnew_0110_glyphs_short">Settings icons</string>
+
+    <string name="whatsnew_0110_switch_title">Switch games, one save</string>
+    <string name="whatsnew_0110_switch_body">A game built in both Peanuts apps now plays in the official Peanuts Native, the one kept up to date. Your save from the other one comes along.</string>
+    <string name="whatsnew_0110_switch_short">Switch saves</string>
+
+    <string name="whatsnew_0110_steady_title">A steadier highlight</string>
+    <string name="whatsnew_0110_steady_body">Re-roll a row in This week and the highlight stays where it was. Highlights no longer get cut off at the edges, and a crash in fitted text is gone.</string>
+    <string name="whatsnew_0110_steady_short">Fixes</string>
+
+    <!-- 0.12: Tandem Monitor, the System app, Wi-Fi and Bluetooth at a glance, Find art, art keys in one press, and
+         Switch games kept as Peanuts packages, and the new icon. Tandem Monitor, Peanuts Native, Pip and the Thor are names; .nup is a file
+         type and stays as it is. Get a key and Use the copied key are the source card's buttons: use their words. -->
+    <string name="whatsnew_0120_tagline">A look under the hood</string>
+
+    <string name="whatsnew_0120_monitor_title">The middle button is Tandem\'s</string>
+    <string name="whatsnew_0120_monitor_body">It opens Tandem\'s panel over any game: the frames that really reach the screen, what holds the game back, and Pip pulling a face for it. Performance, fan, brightness and volume sit right beside. Hold it to turn the bottom screen off.</string>
+    <string name="whatsnew_0120_monitor_short">Monitor</string>
+
+    <string name="whatsnew_0120_system_title">Memory and storage</string>
+    <string name="whatsnew_0120_system_body">The System app shows every app that\'s running and what fills your storage. Close what you don\'t need, find big files and old caches, and free up space.</string>
+    <string name="whatsnew_0120_system_short">System</string>
+
+    <string name="whatsnew_0120_radios_title">Connected, at a glance</string>
+    <string name="whatsnew_0120_radios_body">Wi-Fi and Bluetooth turn green when they\'re connected and grey when they\'re not. Hold A on a tile for what\'s nearby: one row per network, strongest first, with a search and Sort &amp; filter. Join or pair right there.</string>
+    <string name="whatsnew_0120_radios_short">Wi-Fi &amp; Bluetooth</string>
+
+    <string name="whatsnew_0120_findart_title">Find art, sharper</string>
+    <string name="whatsnew_0120_findart_body">A game\'s edit screen starts with Find art. It asks your sources for box art, hero and logo, and tells you what it found. Pictures now come big enough to stay sharp on both screens.</string>
+    <string name="whatsnew_0120_findart_short">Find art</string>
+
+    <string name="whatsnew_0120_keys_title">Art keys in one press</string>
+    <string name="whatsnew_0120_keys_body">Get a key opens the source\'s page in the browser. Copy your key, come back, and Use the copied key puts it in. Tandem tries it straight away.</string>
+    <string name="whatsnew_0120_keys_short">Art keys</string>
+
+    <string name="whatsnew_0120_switch_title">Switch packages are games</string>
+    <string name="whatsnew_0120_switch_body">A game Peanuts Native keeps only as a .nup package now shows in your library and plays by its title ID. A game you have as both a dump and a package shows once.</string>
+    <string name="whatsnew_0120_switch_short">Switch packages</string>
+
+    <string name="whatsnew_0120_icon_title">Pip up close</string>
+    <string name="whatsnew_0120_icon_body">Tandem has a new icon: Pip\'s face, close up. It fits whatever shape your launcher cuts icons to, and takes your theme\'s colour where themed icons are on.</string>
+    <string name="whatsnew_0120_icon_short">New icon</string>
+
+    <!-- 0.13: one rule for every cover, Console redrawn, Carousel as a cinema, Library in place of List, Spotlight and
+         Stage, the Monitor on any button, and a calmer Monitor. Console, Carousel, Library, List, Spotlight, Stage,
+         Tandem Monitor, Open the Monitor with, Pick a button… and the tab names are the app's own words: use yours.
+         Thor, Retroid Pocket, Switch 2 and Pip are names; A, B, X, L1, R1, L2, R2 are buttons. A reel is a film reel:
+         the Carousel is a cinema. "25 of 60, behind" is what the Monitor shows: use its words. -->
+    <string name="whatsnew_0130_tagline">Your games, in their best light</string>
+
+    <string name="whatsnew_0130_covers_title">Every cover at its best</string>
+    <string name="whatsnew_0130_covers_body">Grid, carousel, Spotlight, shelf or Y card: each spot shows the game\'s own best picture for it, cropped to fill and never blown up blurry. A small one shows whole over a soft blur of itself. No more drawn case bands, and Switch 2 box scans fill their card.</string>
+    <string name="whatsnew_0130_covers_short">Covers</string>
+
+    <string name="whatsnew_0130_console_title">Console, redrawn</string>
+    <string name="whatsnew_0130_console_body">Tabs along the top: Continue, Systems, Collections, with L1 and R1 to step through them. The highlighted game sits big over its key art with its facts and story, one row per tab. Press A on a system and Console becomes its world: its colour, its art, its own tabs. B takes you back.</string>
+    <string name="whatsnew_0130_console_short">Console</string>
+
+    <string name="whatsnew_0130_carousel_title">Carousel goes to the movies</string>
+    <string name="whatsnew_0130_carousel_body">One game at a time: its art fills the screen, its box in the middle. L1 and R1 spin to the next reel (Recent, All games, each system, each collection), and X turns the box round to read the back: story, facts, screenshots and play stats.</string>
+    <string name="whatsnew_0130_carousel_short">Carousel</string>
+
+    <string name="whatsnew_0130_library_title">Library replaces List</string>
+    <string name="whatsnew_0130_library_body">Every game in one dense list, with filter chips for system, genre, decade, rating, status, played and favourites. L1 and R1 change the order, L2 and R2 jump by letter, and X finds among what\'s shown. The highlighted game\'s art, facts, story and play stats sit beside it.</string>
+    <string name="whatsnew_0130_library_short">Library</string>
+
+    <string name="whatsnew_0130_spotlight_title">Spotlight and Stage</string>
+    <string name="whatsnew_0130_spotlight_body">Spotlight\'s rail has big covers with whole names, and the logo, chips, story, details and play stats sit right on the game\'s art. On Stage, X finds a game on the page: type a few letters and A lands on it in the row.</string>
+    <string name="whatsnew_0130_spotlight_short">Spotlight &amp; Stage</string>
+
+    <string name="whatsnew_0130_shortcut_title">The Monitor on any button</string>
+    <string name="whatsnew_0130_shortcut_body">Settings › Two screens › Tandem Monitor › Open the Monitor with: the Thor\'s middle button, or any button you pick, with a press, a double press or a hold. A double press lets the first press through to the game. Handhelds without a middle button, a Retroid Pocket say, can open it now.</string>
+    <string name="whatsnew_0130_shortcut_short">Monitor button</string>
+
+    <string name="whatsnew_0130_calm_title">A calmer Monitor</string>
+    <string name="whatsnew_0130_calm_body">The target is the game\'s own beat: a 60 fps game that falls to 25 reads 25 of 60, behind. Pip changes face seldom, and only for a reason that lasts: a mood has to hold 4 seconds, a face stays at least 9. The fps pill now sits in the bottom screen\'s own top bar, beside the battery, no longer in a window over it.</string>
+    <string name="whatsnew_0130_calm_short">Calmer Monitor</string>
+    <!-- 0.14 -->
+    <string name="whatsnew_0140_tagline">Everything beside your game</string>
+    <string name="whatsnew_0140_companion_title">The companion, rebuilt</string>
+    <string name="whatsnew_0140_companion_body">Two tabs on the bottom screen while you play: Game and Companion. The Companion holds the Monitor, your captures and notes, a row of your few apps and Close game in its header, with Pip playing along.</string>
+    <string name="whatsnew_0140_companion_short">Companion</string>
+    <string name="whatsnew_0140_middle_title">One button, honest frames</string>
+    <string name="whatsnew_0140_middle_body">A press of the middle button (AYN Thor), or the button you pick for the Monitor, swaps the game\'s bottom screen and the companion; on the Thor a hold turns the screen dark. The Monitor now reads every emulator, GameNative too, and counts a frame shown twice only once.</string>
+    <string name="whatsnew_0140_middle_short">Middle button</string>
+    <string name="whatsnew_0140_handbook_title">The Handbook</string>
+    <string name="whatsnew_0140_handbook_body">The whole guide on the handheld, read with the pad, no internet needed. It sits in the dock, and Y on any setting (Learn more) opens it right on that setting\'s row.</string>
+    <string name="whatsnew_0140_handbook_short">Handbook</string>
+    <string name="whatsnew_0140_console_title">Right where you left it</string>
+    <string name="whatsnew_0140_console_body">Come back to Tandem with a game still running and Console lands on it, live: Playing now, the time counting, and A Resume and Y Close game right in the hero.</string>
+    <string name="whatsnew_0140_console_short">Still running</string>
+    <string name="whatsnew_0140_story_title">Stories that scroll</string>
+    <string name="whatsnew_0140_story_body">Rest on a game and a long story slides slowly to its end, then back. A Read more pill says there\'s more, and R3 or a tap on it reads it whole, on every layout.</string>
+    <string name="whatsnew_0140_story_short">Long stories</string>
+    <string name="whatsnew_0140_art_title">All its pictures, one place</string>
+    <string name="whatsnew_0140_art_body">Edit game › Art holds a game\'s pictures and both its screens. Pick one for each screen, or let Tandem choose, and it shows everywhere at once.</string>
+    <string name="whatsnew_0140_art_short">Art</string>
+    <string name="whatsnew_0140_ps4_title">Hello, PS4</string>
+    <string name="whatsnew_0140_ps4_body">A new system, PlayStation 4, with Bachata S4: one small shortcut file per game, with its details from ScreenScraper.</string>
+    <string name="whatsnew_0140_ps4_short">PS4</string>
 </resources>

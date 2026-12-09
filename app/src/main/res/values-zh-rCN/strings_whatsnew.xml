@@ -57,4 +57,153 @@
     <string name="whatsnew_090_share_title">分享、聆听、感受</string>
     <string name="whatsnew_090_share_body">把你的风格用文件、链接或二维码发出去，或者从社区画廊挑一个。再试试“麻将音”厚实的键盘敲击声，每次移动还会轻轻一震。</string>
     <string name="whatsnew_090_share_short">分享与麻将音</string>
+
+    <!-- 0.10 的幻灯片 -->
+    <string name="whatsnew_0100_tagline">挑一挑，转一转，理一理</string>
+
+    <string name="whatsnew_0100_week_title">本周推荐，为你挑好了</string>
+    <string name="whatsnew_0100_week_body">每周一，从你自己的游戏库里挑出一块推荐板，每款都附上理由：从上次停下的地方继续、就差一点通关、今晚就能玩完。X 重新抽这一排，Y 说「不感兴趣」。</string>
+    <string name="whatsnew_0100_week_short">本周推荐</string>
+
+    <string name="whatsnew_0100_surprise_title">随机来一款，转起来</string>
+    <string name="whatsnew_0100_surprise_body">按 Select，封面转盘转起来，停在一款游戏上，优先从本周推荐里挑。按任意键都能叫停。</string>
+    <string name="whatsnew_0100_surprise_short">随机来一款</string>
+
+    <string name="whatsnew_0100_discs_title">多张光盘，一款游戏</string>
+    <string name="whatsnew_0100_discs_body">多光盘游戏现在只占一个图块。模拟器要 .m3u？设置 › 游戏库与图片 会在光盘旁边帮你生成。</string>
+    <string name="whatsnew_0100_discs_short">多光盘</string>
+
+    <string name="whatsnew_0100_smart_title">排序更聪明</string>
+    <string name="whatsnew_0100_smart_body">名称排序会跳过「The」，收藏可以排在最前；智能文件夹新增评分、开发商、发行商、游玩时长和上次游玩等规则，还能选全部条件或任一条件。</string>
+    <string name="whatsnew_0100_smart_short">排序与规则</string>
+
+    <string name="whatsnew_0100_search_title">搜索，加上筛选</string>
+    <string name="whatsnew_0100_search_body">在搜索里按上键，按平台、类型、年份、评分、状态、玩过与否和收藏筛选。什么都不输入，就能逛遍整个游戏库。</string>
+    <string name="whatsnew_0100_search_short">搜索筛选</string>
+
+    <string name="whatsnew_0100_ra_title">成就，看个仔细</string>
+    <string name="whatsnew_0100_ra_body">RetroAchievements 的完整成就列表，带筛选、排序和玩家提示，玩的时候另一屏也能看。光盘游戏现在按哈希值匹配。</string>
+    <string name="whatsnew_0100_ra_short">RetroAchievements</string>
+
+    <string name="whatsnew_0100_settings_title">设置一目了然</string>
+    <string name="whatsnew_0100_settings_body">设置首页是八个图块，每块都有一幅会动的小速写，展示里面的内容。遇到怪事？「发送错误报告」帮你存一份，不用电脑。</string>
+    <string name="whatsnew_0100_settings_short">设置</string>
+
+    <string name="whatsnew_0100_music_title">温馨的新配乐</string>
+    <string name="whatsnew_0100_music_body">全新的背景音乐，柔和温暖，像给游戏库盖上一条小毯子。在 设置 › 声音与音乐 里调大音量吧。</string>
+    <string name="whatsnew_0100_music_short">配乐</string>
+
+    <string name="whatsnew_0110_tagline">不期而遇，打个招呼</string>
+    <string name="whatsnew_0110_pass_title">来一场偶遇</string>
+    <string name="whatsnew_0110_pass_body">和别的 Tandem 偶遇，就会互换名片：你的形象、一句问候、最爱的游戏。全程只用蓝牙；在 设置 › 游玩与系统 › 偶遇 里打开前，它一直是关闭的。</string>
+    <string name="whatsnew_0110_pass_short">偶遇</string>
+
+    <string name="whatsnew_0110_plaza_title">广场</string>
+    <string name="whatsnew_0110_plaza_body">偶遇过的人都会来到一座小镇广场：散散步、聊聊天、在长椅上坐坐，还会朝你挥手。挥手回应，下次偶遇时他们就能收到。</string>
+    <string name="whatsnew_0110_plaza_short">广场</string>
+
+    <string name="whatsnew_0110_me_title">捏一个你</string>
+    <string name="whatsnew_0110_me_body">在“我”里捏出你的形象：脸型、眼睛、发型、帽子、衣服等等，全都重画得更亲切了。没主意？按 X 随机来一个，按 Y 撤销。</string>
+    <string name="whatsnew_0110_me_short">“我”</string>
+
+    <string name="whatsnew_0110_grooves_title">三段新律动</string>
+    <string name="whatsnew_0110_grooves_body">Plaza、Lagoon 和 Terrace 取代了旧配乐：马林巴、卡林巴和拨弦奏出的轻松背景律动，全在 Tandem 里做成。可在 设置 › 声音与音乐 里挑选。</string>
+    <string name="whatsnew_0110_grooves_short">律动</string>
+
+    <string name="whatsnew_0110_glyphs_title">每项设置，都有图标</string>
+    <string name="whatsnew_0110_glyphs_body">设置主页换成了更宽敞的方块，一行三个；每项设置都有自己的小图标，一眼就能找到。</string>
+    <string name="whatsnew_0110_glyphs_short">设置图标</string>
+
+    <string name="whatsnew_0110_switch_title">Switch 存档不分家</string>
+    <string name="whatsnew_0110_switch_body">两个 Peanuts 应用都构建过的游戏，现在会在官方的 Peanuts Native 里运行，它一直保持最新。另一个应用里的存档也会跟过来。</string>
+    <string name="whatsnew_0110_switch_short">Switch 存档</string>
+
+    <string name="whatsnew_0110_steady_title">选中更稳了</string>
+    <string name="whatsnew_0110_steady_body">在“本周推荐”里重新抽一排，选中框还留在原地。选中框不再在边缘被切掉，文字自动缩放时的闪退也修好了。</string>
+    <string name="whatsnew_0110_steady_short">修复</string>
+
+    <!-- 0.12 -->
+    <string name="whatsnew_0120_tagline">掀开盖子看一看</string>
+
+    <string name="whatsnew_0120_monitor_title">中间键归 Tandem 了</string>
+    <string name="whatsnew_0120_monitor_body">在任何游戏上打开 Tandem 面板：真正送到屏幕上的帧、是什么拖慢了游戏，还有看着数字变表情的 Pip。性能、风扇、亮度和音量就在旁边。长按可以关掉下屏。</string>
+    <string name="whatsnew_0120_monitor_short">监控</string>
+
+    <string name="whatsnew_0120_system_title">内存和存储</string>
+    <string name="whatsnew_0120_system_body">系统应用会列出正在运行的每个应用，以及是什么占满了存储。关掉用不着的，找出大文件和旧缓存，腾出空间。</string>
+    <string name="whatsnew_0120_system_short">系统</string>
+
+    <string name="whatsnew_0120_radios_title">连没连上，一眼就知道</string>
+    <string name="whatsnew_0120_radios_body">Wi-Fi 和蓝牙连上了是绿色，没连上是灰色。在磁贴上长按 A，看看附近有什么：每个网络一行，信号强的在前，还能搜索、排序与筛选。当场连接或配对。</string>
+    <string name="whatsnew_0120_radios_short">Wi-Fi 和蓝牙</string>
+
+    <string name="whatsnew_0120_findart_title">找图片，更清晰</string>
+    <string name="whatsnew_0120_findart_body">游戏的编辑页面从“找图片”开始：它向你的来源要封面、主视觉和标志，再告诉你找到了什么。现在图片的尺寸足够大，在两块屏幕上都清清楚楚。</string>
+    <string name="whatsnew_0120_findart_short">找图片</string>
+
+    <string name="whatsnew_0120_keys_title">图片密钥一键填好</string>
+    <string name="whatsnew_0120_keys_body">“获取密钥”会在浏览器里打开来源的页面。复制密钥回来，按“使用复制的密钥”就填好了，Tandem 马上试一试。</string>
+    <string name="whatsnew_0120_keys_short">图片密钥</string>
+
+    <string name="whatsnew_0120_switch_title">Switch 安装包也算游戏</string>
+    <string name="whatsnew_0120_switch_body">Peanuts Native 只以 .nup 包保存的游戏，现在会出现在游戏库里，按游戏 ID 启动。同时有原始文件和安装包的游戏只显示一次。</string>
+    <string name="whatsnew_0120_switch_short">Switch 安装包</string>
+
+    <string name="whatsnew_0120_icon_title">Pip 的大头照</string>
+    <string name="whatsnew_0120_icon_body">Tandem 换了新图标：Pip 的脸部特写。启动器把图标裁成什么形状都合适，打开主题图标后还会换上主题的颜色。</string>
+    <string name="whatsnew_0120_icon_short">新图标</string>
+
+    <!-- 0.13 -->
+    <string name="whatsnew_0130_tagline">让每款游戏都闪亮登场</string>
+
+    <string name="whatsnew_0130_covers_title">每个位置，都有最合适的封面</string>
+    <string name="whatsnew_0130_covers_body">网格、轮播、聚光灯、书架还是 Y 菜单卡片，每个位置都会显示这款游戏最适合它的图片，裁切填满，绝不拉伸到模糊。小图会完整地摆在它自己的模糊背景上。不再额外画上游戏盒的色条，Switch 2 的盒子扫描图也会铺满卡片。</string>
+    <string name="whatsnew_0130_covers_short">封面</string>
+
+    <string name="whatsnew_0130_console_title">主机风焕然一新</string>
+    <string name="whatsnew_0130_console_body">顶部是标签页：继续游玩、平台、合集，按 L1、R1 切换。选中的游戏大大地显示在主视觉图上，附带资料和简介，每个标签页一行。在平台上按 A，主机风就变成这个平台的专属世界：它的颜色、它的图片、它自己的标签页。按 B 返回。</string>
+    <string name="whatsnew_0130_console_short">主机风</string>
+
+    <string name="whatsnew_0130_carousel_title">轮播变成了电影院</string>
+    <string name="whatsnew_0130_carousel_body">一次只看一款游戏：图片铺满屏幕，游戏盒立在中央。按 L1、R1 换到下一卷胶片（最近玩过、全部游戏、每个平台、每个合集），按 X 把盒子转过来看背面：简介、资料、截图和游玩统计。</string>
+    <string name="whatsnew_0130_carousel_short">轮播</string>
+
+    <string name="whatsnew_0130_library_title">游戏库取代了列表</string>
+    <string name="whatsnew_0130_library_body">所有游戏排进一张紧凑的列表，可以按平台、类型、年代、评分、状态、玩过和收藏来筛选。L1、R1 换排序，L2、R2 按字母跳转，X 在当前显示的游戏里查找。旁边是选中游戏的图片、资料、简介和游玩统计。</string>
+    <string name="whatsnew_0130_library_short">游戏库</string>
+
+    <string name="whatsnew_0130_spotlight_title">聚光灯与舞台</string>
+    <string name="whatsnew_0130_spotlight_body">聚光灯的侧栏换上了大封面，名字完整显示；标志、标签、简介、资料和游玩统计直接叠在游戏图片上。在舞台上，按 X 查找本页的游戏：输入几个字母，按 A 就跳到它在那一行的位置。</string>
+    <string name="whatsnew_0130_spotlight_short">聚光灯与舞台</string>
+
+    <string name="whatsnew_0130_shortcut_title">任意按键打开监控</string>
+    <string name="whatsnew_0130_shortcut_body">设置 › 双屏 › Tandem 监控 › 打开监控的按键：可以用 Thor 的中间键，也可以通过“选一个按键…”挑任意按键，短按、双击或长按都行。双击时，第一下照常传给游戏。像 Retroid Pocket 这样没有中间键的掌机，现在也能打开它了。</string>
+    <string name="whatsnew_0130_shortcut_short">监控按键</string>
+
+    <string name="whatsnew_0130_calm_title">更淡定的监控</string>
+    <string name="whatsnew_0130_calm_body">目标就是游戏自己的节奏：60 帧的游戏掉到 25，就显示“25 / 60，掉帧”。Pip 很少换表情，只有原因持续存在才会变：心情要保持 4 秒才算数，表情至少停留 9 秒。帧率小标签现在就在下屏自己的顶栏里，紧挨着电池，不再浮在一个窗口上。</string>
+    <string name="whatsnew_0130_calm_short">淡定监控</string>
+    <!-- 0.14 -->
+    <string name="whatsnew_0140_tagline">游戏身边，一应俱全</string>
+    <string name="whatsnew_0140_companion_title">游戏助手，焕然一新</string>
+    <string name="whatsnew_0140_companion_body">玩游戏时，下屏有两个标签页：游戏和游戏助手。游戏助手里有监控、截图和笔记、你常用的几个应用，顶部还有“关闭游戏”，Pip 也在一旁陪你玩。</string>
+    <string name="whatsnew_0140_companion_short">游戏助手</string>
+    <string name="whatsnew_0140_middle_title">一个按键，真实帧率</string>
+    <string name="whatsnew_0140_middle_body">按一下中间键（AYN Thor），或你为监控选的按键，在游戏的下屏和游戏助手之间切换；在 Thor 上长按则让屏幕变暗。监控现在能测所有模拟器，GameNative 也不例外，同一帧显示两次只算一次。</string>
+    <string name="whatsnew_0140_middle_short">中间键</string>
+    <string name="whatsnew_0140_handbook_title">玩家手册</string>
+    <string name="whatsnew_0140_handbook_body">整本指南就在掌机上，用手柄翻阅，无需联网。它就在程序坞里；在任意设置上按 Y（了解更多），直接翻到这项设置所在的那一行。</string>
+    <string name="whatsnew_0140_handbook_short">玩家手册</string>
+    <string name="whatsnew_0140_console_title">回来还在原处</string>
+    <string name="whatsnew_0140_console_body">游戏还开着时回到 Tandem，主机风会直接停在它身上：“正在游玩”和计时实时跳动，A 继续、Y 关闭游戏就在大图里。</string>
+    <string name="whatsnew_0140_console_short">仍在运行</string>
+    <string name="whatsnew_0140_story_title">简介自己会滚动</string>
+    <string name="whatsnew_0140_story_body">在游戏上停一会儿，长简介会慢慢滚到结尾再回来。“阅读全文”小标签提示还有下文，按 R3 或点一下就能读完整篇，所有布局都适用。</string>
+    <string name="whatsnew_0140_story_short">长简介</string>
+    <string name="whatsnew_0140_art_title">图片，集中一处</string>
+    <string name="whatsnew_0140_art_body">“编辑游戏 › 图片”把游戏的所有图片和两块屏幕放在了一起。每块屏幕自己挑，或者交给 Tandem 来选，各处立即生效。</string>
+    <string name="whatsnew_0140_art_short">图片</string>
+    <string name="whatsnew_0140_ps4_title">你好，PS4</string>
+    <string name="whatsnew_0140_ps4_body">新增 PlayStation 4 平台，支持 Bachata S4：每款游戏一个小小的快捷方式文件，资料来自 ScreenScraper。</string>
+    <string name="whatsnew_0140_ps4_short">PS4</string>
 </resources>

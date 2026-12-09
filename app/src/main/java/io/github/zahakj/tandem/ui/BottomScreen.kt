@@ -1,7 +1,6 @@
 package io.github.zahakj.tandem.ui
 
 import android.app.Presentation
-import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.Display
 import android.view.WindowManager
@@ -58,6 +57,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -76,6 +77,7 @@ import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.RunningGames
 import io.github.zahakj.tandem.Tx
 import io.github.zahakj.tandem.everPlayed
+import io.github.zahakj.tandem.LaunchDisplay
 import io.github.zahakj.tandem.Launcher
 import io.github.zahakj.tandem.Libraries
 import io.github.zahakj.tandem.Selected
@@ -113,7 +115,22 @@ class BottomScreen(private val activity: ComponentActivity, display: Display) : 
         // No Android bars on Tandem's bottom screen either (they follow the focused window of the display, which
         // FocusGuard keeps Tandem's own).
         io.github.zahakj.tandem.SystemBars.hide(window)
+        // Laid out over the whole screen from the first frame, bars or not: when a game closes, Android's bar can show
+        // for a moment before the bottom-screen home hides it again, and the page must not move up and back down.
+        window?.let { w ->
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+            w.attributes = w.attributes.apply {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        }
+        view?.viewTreeObserver?.addOnDrawListener { drawn++ }
     }
+
+    /** Frames drawn since it was last shown ([unpark]): the companion over it waits for a few (GameCompanion.dismissOnce). */
+    @Volatile var drawn = 0
+        private set
 
     override fun onStart() {
         super.onStart()
@@ -184,6 +201,7 @@ class BottomScreen(private val activity: ComponentActivity, display: Display) : 
         if (!parked) return isShowing
         parked = false
         window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        drawn = 0
         // On a hidden (not dismissed) dialog, show() only makes its window visible again.
         show()
         io.github.zahakj.tandem.SystemBars.hide(window)
@@ -266,8 +284,7 @@ class BottomScreen(private val activity: ComponentActivity, display: Display) : 
 
         /** Shows the bottom screen on the first secondary display, if the device has one. */
         fun showOn(activity: ComponentActivity): BottomScreen? {
-            val dm = activity.getSystemService(DisplayManager::class.java)
-            val display = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull() ?: return null
+            val display = LaunchDisplay.presentation(activity) ?: return null
             val screen = runCatching { BottomScreen(activity, display) }.getOrNull() ?: return null
             return try {
                 screen.show()
@@ -374,6 +391,18 @@ private fun Details(selected: Selected, mode: String, spotlight: Boolean, onPill
     } else if (SmartFolderForm.folderId != null) {
         // The smart folder editor's live preview (SmartFolderForm.kt).
         SmartPreview()
+    } else if (PlazaBottom.active) {
+        // The Plaza's highlighted visitor, or your own card while Me is open (PlazaScreen.kt).
+        PlazaBottomView()
+    } else if (HandbookBottom.active) {
+        // The Handbook: the page's contents or the picture being read (HandbookScreen.kt).
+        HandbookBottomView()
+    } else if (RadioPanel.open != null) {
+        // The Wi-Fi or Bluetooth list's highlighted network or device (RadioPopups.kt).
+        RadioBottomView()
+    } else if (SystemBottom.active) {
+        // System's highlighted app or file, or the breakdown of its tab (SystemApp.kt).
+        SystemBottomView()
     } else if (mode == "clock") {
         ClockFace()
     } else AnimatedContent(
@@ -429,9 +458,13 @@ private fun GameDetails(game: Game, mode: String) {
     val resumable = RunningGames.list.any { it.game?.key == game.key }
     when (mode) {
         "art" -> ArtOnly(game, resumable)
-        "both" -> ArtWithInfo(game, resumable) {
-            AnimatedLogo(game, maxWidth = 320.dp, maxHeight = 76.dp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp), textAlign = TextAlign.Center)
-            GameInfo(game, resumable, descriptionLines = 3, pinHints = false)
+        "both" -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The same room for the logo as in the details' usual look (detailsLogoBox).
+            val logo = detailsLogoBox(maxWidth - 68.dp, maxHeight)
+            ArtWithInfo(game, resumable) {
+                AnimatedLogo(game, maxWidth = logo.width, maxHeight = logo.height, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp), textAlign = TextAlign.Center)
+                GameInfo(game, resumable, descriptionLines = 3, pinHints = false)
+            }
         }
         else -> ArtDetails(game, resumable)
     }
@@ -448,22 +481,35 @@ private fun ArtDetails(game: Game, resumable: Boolean) {
     // Where the info starts (px from the top), so the fade ends just there whatever the info's height.
     var infoTop by remember(game.key) { mutableFloatStateOf(-1f) }
     var artTop by remember { mutableFloatStateOf(0f) }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val logo = detailsLogoBox(maxWidth - 52.dp, maxHeight)
         Box(Modifier.fillMaxSize().onPlaced { artTop = it.positionInRoot().y }.spotlightDetailsFade { infoTop - artTop }) {
-            SpotlightArt(game, if (look.spotlightBackdrop == "art") "art" else "blur", look.spotlightMotion)
+            // A picture too small to cover the screen sits at the top, above the logo and the words (ContainedArt).
+            SpotlightArt(game, if (look.spotlightBackdrop == "art") "art" else "blur", look.spotlightMotion, place = Alignment.TopCenter)
         }
-        if (resumable) Pill(Tx.s(R.string.screens_running), Palette.Mint, Modifier.align(Alignment.TopEnd).padding(16.dp).darkChip())
+        if (resumable) runningOf(game)?.let { LiveBadge(it, Modifier.align(Alignment.TopEnd).padding(16.dp)) }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 26.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            AnimatedLogo(game, maxWidth = 340.dp, maxHeight = (96 * Hero.logoScale / 0.7f).dp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp), textAlign = TextAlign.Center)
+            AnimatedLogo(game, maxWidth = logo.width, maxHeight = logo.height, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp), textAlign = TextAlign.Center)
             Column(
                 Modifier.fillMaxWidth().onPlaced { infoTop = it.positionInRoot().y },
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) { GameInfo(game, resumable, descriptionLines = 3, pinHints = false, onArt = true) }
         }
     }
+}
+
+/**
+ * The room a game's logo gets in its details on a screen [width] by [height] (the room beside the edges): most of the
+ * width up to 420 dp, and about a third of the height (120 to 170 dp). [AnimatedLogo] sizes it by area within that
+ * box, so a wide logo and a nearly square one weigh about the same; the story under it gives up lines first, so the
+ * logo never pushes the facts or the buttons off. The setting's logo size (Hero.logoScale) scales it as before.
+ */
+internal fun detailsLogoBox(width: Dp, height: Dp): DpSize {
+    val s = (Hero.logoScale / 0.7f).coerceIn(0.6f, 1.4f)
+    return DpSize(minOf(width * 0.86f, 420.dp), (height * 0.3f).coerceIn(120.dp, 170.dp) * s)
 }
 
 /**
@@ -516,19 +562,20 @@ private fun ColumnScope.GameInfo(game: Game, resumable: Boolean, descriptionLine
         if (meta.favorite) chip(Tx.s(R.string.screens_favorite), Palette.Peach)
         GameExtrasBadges(game)
     }
-    // On this week's board: why, with the facts behind it.
-    WeekReason(game, onArt)
+    // On this week's board: why, with the facts behind it (larger while the board itself is on show).
+    val onBoard = WeekBoardOn.pickOf(game) != null
+    WeekReason(game, onArt, large = onBoard)
     creditsLine(meta)?.let {
         Text(it, style = MaterialTheme.typography.labelLarge.art(), color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Text(playLine(meta), style = MaterialTheme.typography.titleSmall.art(), color = Palette.Mint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     AchievementsStrip(game)
-    val description = meta.description?.trim()?.takeIf { it.isNotEmpty() }
+    val description = remember(meta.description) { storyLine(meta.description) }
     if (description != null) {
-        Text(
-            description, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium.art(),
-            color = if (onArt) Palette.Text else Palette.Muted,
-            maxLines = descriptionLines, overflow = TextOverflow.Ellipsis,
+        // Whole lines; the rest scrolls by itself once the highlight rests, and R3 or a tap reads it all.
+        ClippedStory(
+            description, MaterialTheme.typography.bodyMedium.art().copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+            if (onArt) Palette.Text else Palette.Muted, Modifier.weight(1f, fill = false), game = game, lines = descriptionLines,
         )
     } else if (pinHints) {
         // No description: the space below shows the game's box and a few facts instead of a big empty gap.
@@ -538,43 +585,37 @@ private fun ColumnScope.GameInfo(game: Game, resumable: Boolean, descriptionLine
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ButtonHint("A", Tx.s(if (resumable) R.string.screens_hint_resume else R.string.screens_hint_play), Palette.Mint)
         // A game still open: Y closes it (twice), as on the icon grid's Resume card.
-        if (resumable) ButtonHint("Y", Tx.s(R.string.common_close), Palette.Peach) else ButtonHint("Y", Tx.s(R.string.screens_hint_options), Palette.Butter)
-        // On Spotlight X opens the whole story, unless the X button setting gave it away.
-        if (SpotlightMode.enabled && SpotlightMode.ownsX) ButtonHint("X", Tx.s(R.string.screens_hint_more), Palette.Sky) else ButtonHint("X", Tx.s(R.string.screens_hint_search), Palette.Sky)
-        ListSwitchHint()
+        val running = if (resumable) runningOf(game) else null
+        if (running != null) CloseHint(running, Tx.s(R.string.common_close)) else ButtonHint("Y", Tx.s(R.string.screens_hint_options), Palette.Butter)
+        // On This week's board X re-rolls the row; on Spotlight X opens the whole story, unless the X button setting
+        // gave it away.
+        if (onBoard) ButtonHint("X", Tx.s(R.string.week_hint_reroll), Palette.Sky)
+        else if (SpotlightMode.enabled && SpotlightMode.ownsX) ButtonHint("X", Tx.s(R.string.screens_hint_more), Palette.Sky)
+        else ButtonHint("X", Tx.s(homeX() ?: R.string.screens_hint_search), Palette.Sky)
+        // The board as a popup: L1 / R1 do nothing there.
+        if (!onBoard || !WeekBoardOn.popup) ListSwitchHint()
     }
 }
 
 /**
- * L1 / R1: what they turn to here. Inside a system, the systems either side by their short names ("L1 GBA  R1 PSX",
- * mirrored in right to left with the next one first); elsewhere what they step through: the systems, lists or genres,
- * on Home each layout's groups, the shelves, or the icon grid's zoom (GroupPaging.kt).
+ * L1 / R1: what they do here. Inside a system, collection or genre (a page or a popup) the same thing: Zoom in its
+ * grid, a long jump in its other views (ShoulderJump.kt). On Home each layout's pages or sections, the shelves, or the
+ * icon grid's zoom (GroupPaging.kt).
  */
 @Composable
 internal fun ListSwitchHint() {
     val route = Nav.route
-    if (route is Route.System && route.folder == null) {
-        val libs = Libraries.all
-        val ids = remember(libs, Store.meta, Privacy.view, route.platformId) {
-            libs.orEmpty().filter { Collections.visible(it.games).isNotEmpty() || it.platform.id == route.platformId }.map { it.platform.id }
-        }
-        val (before, after) = GroupPaging.around(ids, route.platformId)
-        if (before != null && after != null) {
-            fun short(id: String) = Libraries.byId(id)?.platform?.let { p -> p.shortName.ifBlank { p.name } }.orEmpty()
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ButtonHint("L1", short(before), Palette.Lavender)
-                ButtonHint("R1", short(after), Palette.Lavender)
-            }
-            return
-        }
-    }
     val label = when (val r = route) {
-        is Route.System -> if (r.folder == null) R.string.screens_switch_systems else null
-        is Route.Collection -> if (r.id.startsWith("genre:")) R.string.screens_switch_genres else R.string.screens_switch_lists
-        Route.Home -> when (Store.settings.look.homeLayout) {
+        is Route.System -> ShoulderJump.label(Store.settings.look.openView)
+        is Route.Collection -> if (r.id == io.github.zahakj.tandem.ThisWeek.ID) null else ShoulderJump.label(Store.settings.look.openView)
+        // A system or collection open over Home: Zoom in its grid, a long jump in its other views (ShoulderJump.kt).
+        Route.Home -> if (FolderPopup.route != null) ShoulderJump.label(Store.settings.look.openView) else when (Store.settings.look.homeLayout) {
             "grid" -> R.string.screens_switch_zoom
             "shelves" -> R.string.screens_switch_rows
-            else -> R.string.screens_switch_groups
+            "orbit" -> R.string.screens_switch_groups
+            // Carousel's reels, Library's order, Console's tabs, Spotlight's and Stage's strips show L1 and R1 on the
+            // top screen already: no second hint for them here.
+            else -> null
         }
         else -> null
     }?.let { Tx.s(it) } ?: return
@@ -670,15 +711,20 @@ private fun GroupDetails(title: String, subtitle: String, games: List<Game>, col
         // The fan takes what the text leaves (up to 190 dp), so a short screen shrinks it instead of cutting the hints.
         if (icon != null) icon() else if (covers.isEmpty()) Pip(130.dp, mood = 1) else CoverFan(covers, spread = 1.4f, modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp).fillMaxHeight().weight(1f, fill = false).riseIn(title).floating(title.hashCode(), bob = 5.dp))
         Spacer(Modifier.height(22.dp))
-        Text(title, Modifier.riseIn(title, 1, 16.dp), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = MaterialTheme.typography.titleMedium, color = color, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        // Under a minute isn't worth a line.
-        if (played >= 60) Text(Tx.s(R.string.screens_played_in_here, formatPlayLong(played)), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(18.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ButtonHint("A", Tx.s(R.string.screens_hint_open), color)
-            if (hasMenu) ButtonHint("Y", Tx.s(R.string.screens_hint_options), Palette.Butter)
-            ListSwitchHint()
+        // The words and hints on a card that reads on any wallpaper (Legible.kt).
+        LegibleSurface(Modifier.fillMaxWidth(), RoundedCornerShape(22.dp), padding = 14.dp) { l ->
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, Modifier.riseIn(title, 1, 16.dp), style = MaterialTheme.typography.displaySmall, color = l.text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.titleMedium, color = l.accent(color), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // Under a minute isn't worth a line.
+                if (played >= 60) Text(Tx.s(R.string.screens_played_in_here, formatPlayLong(played)), style = MaterialTheme.typography.bodyMedium, color = l.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(12.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ButtonHint("A", Tx.s(R.string.screens_hint_open), l.accent(color))
+                    if (hasMenu) ButtonHint("Y", Tx.s(R.string.screens_hint_options), l.accent(Palette.Butter))
+                    ListSwitchHint()
+                }
+            }
         }
     }
 }
@@ -749,9 +795,14 @@ private fun Greeting() {
         Column(Modifier.fillMaxSize().padding(bottom = maxHeight * 0.05f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Pip(pip, mood = if (hour in 0..5) 2 else 1)
             Spacer(Modifier.height(16.dp))
-            Text(Clock.always(now), style = MaterialTheme.typography.displaySmall, maxLines = 1)
-            Text(hello, style = MaterialTheme.typography.titleLarge, color = Palette.Peach, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (total == 0) Tx.s(R.string.screens_no_games) else Tx.p(R.plurals.screens_games_ready, total), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // On a card that reads on any wallpaper (Legible.kt).
+            LegibleSurface(Modifier.widthIn(max = 360.dp), RoundedCornerShape(20.dp), padding = 12.dp) { l ->
+                Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(Clock.always(now), style = MaterialTheme.typography.displaySmall, color = l.text, maxLines = 1)
+                    Text(hello, style = MaterialTheme.typography.titleLarge, color = l.accent(Palette.Peach, Contrast.LARGE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (total == 0) Tx.s(R.string.screens_no_games) else Tx.p(R.plurals.screens_games_ready, total), style = MaterialTheme.typography.bodyMedium, color = l.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             if (shownLast != null) {
                 Spacer(Modifier.height(18.dp))
                 Row(
@@ -766,5 +817,16 @@ private fun Greeting() {
                 }
             }
         }
+    }
+}
+
+/** What X does on the home layout in use when it isn't search: Carousel turns the box, Stage and Library find (on the top screen's hints too). */
+private fun homeX(): Int? {
+    val look = Store.settings.look
+    if (Nav.route != Route.Home || FolderPopup.route != null || look.xButton == "swap") return null
+    return when (look.homeLayout) {
+        "carousel" -> R.string.home_carousel_back
+        "stage", "list" -> R.string.home_stage_hint_find
+        else -> null
     }
 }

@@ -107,12 +107,12 @@ internal fun wallpaperKey(slot: ScreenSlot, look: io.github.zahakj.tandem.data.L
 internal fun isVideoKey(key: String) = key.substringAfterLast('.').lowercase() in ThemePacks.videoExtensions
 
 /**
- * Something covers the screens (a popup, a panel, the launch, the screensaver), nobody has used Tandem for minutes
- * ([Ambient.resting]), or something opaque fills this screen ([WallpaperCover]): wallpaper videos hold their frame.
+ * Something covers the screens (a popup, a panel, the launch, the screensaver), nobody has used Tandem for half a minute
+ * ([Ambient.settled]), or something opaque fills this screen ([WallpaperCover]): wallpaper videos hold their frame.
  */
 @Composable
 private fun wallpaperCovered(slot: ScreenSlot): Boolean =
-    Nav.overlayOpen || Layers.top != null || io.github.zahakj.tandem.Screensaver.active || Ambient.resting || WallpaperCover.covers(slot)
+    Nav.overlayOpen || Layers.top != null || io.github.zahakj.tandem.Screensaver.active || Ambient.settled || WallpaperCover.covers(slot)
 
 /**
  * Screens whose wallpaper is hidden right now under something opaque that fills them (Spotlight's game art, once it
@@ -187,7 +187,7 @@ private const val RELEASE_VIDEO_AFTER_MS = 4_000L
 private fun HeroWallpaper(tint: Color, fallback: BackdropStyle, calm: Boolean) {
     val ctx = LocalContext.current
     val art: File? = when (val s = Selection.current) {
-        is Selected.GameItem -> Libraries.of(s.game)?.let { lib -> lib.hero(s.game) ?: lib.screenshot(s.game) ?: lib.box(s.game) }
+        is Selected.GameItem -> Libraries.of(s.game)?.let { lib -> lib.pinned(s.game, bottom = false) ?: lib.hero(s.game) ?: lib.screenshot(s.game) ?: lib.box(s.game) }
         is Selected.System -> io.github.zahakj.tandem.Collections.visible(s.library.games).firstNotNullOfOrNull { s.library.hero(it) ?: s.library.box(it) }
         is Selected.Group -> s.games.firstNotNullOfOrNull { g -> Libraries.of(g)?.let { it.hero(g) ?: it.box(g) } }
         else -> null

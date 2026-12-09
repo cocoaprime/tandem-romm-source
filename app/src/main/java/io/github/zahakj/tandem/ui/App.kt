@@ -249,9 +249,16 @@ object Toasts {
 
     class Action(val label: String, val run: () -> Unit)
 
-    /** [ms]: longer for a prompt that must stay up exactly as long as what it asks for (see PressTwice). */
-    fun show(text: String, ms: Long = DEFAULT_MS, action: Action? = null, icon: String? = null) {
-        message = text; shownMs = ms; this.action = action; this.icon = icon; serial++
+    /** The current toast makes no sound of its own: the action it reports already made its cue (SoundCues). */
+    var quiet = false
+        private set
+
+    /**
+     * [ms]: longer for a prompt that must stay up exactly as long as what it asks for (see PressTwice). [quiet]: the
+     * action already made its sound when it was pressed (closing a game), so the toast saying it's done doesn't pop.
+     */
+    fun show(text: String, ms: Long = DEFAULT_MS, action: Action? = null, icon: String? = null, quiet: Boolean = false) {
+        message = text; shownMs = ms; this.action = action; this.icon = icon; this.quiet = quiet; serial++
     }
 
     /** Runs the toast's action once, and puts the toast away. */
@@ -288,6 +295,22 @@ fun TandemApp(activity: MainActivity) {
                 Shizuku.removeBinderReceivedListener(onBinder)
                 Shizuku.removeBinderDeadListener(onDead)
             }
+        }
+    }
+    // Wi-Fi and Bluetooth at a glance (the status pills, the quick tiles): Android calls in while Tandem is started.
+    DisposableEffect(activity) {
+        var started = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (!started) { started = true; io.github.zahakj.tandem.RadioLinks.start(activity) }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> if (started) { started = false; io.github.zahakj.tandem.RadioLinks.stop() }
+                else -> Unit
+            }
+        }
+        activity.lifecycle.addObserver(obs)
+        onDispose {
+            activity.lifecycle.removeObserver(obs)
+            if (started) io.github.zahakj.tandem.RadioLinks.stop()
         }
     }
     Themes.Driver()
@@ -423,6 +446,9 @@ private suspend fun scanOnce(ctx: Context, announce: Boolean, onlyIfChanged: Boo
     io.github.zahakj.tandem.FileChecks.clear()
     // A hidden folder that was renamed stays hidden: found again before the new scan is shown.
     io.github.zahakj.tandem.HiddenFolders.follow(libs)
+    // Games that weren't there before (not the first library of all): the soundtrack's good-news jingle, if it has one.
+    val had = Libraries.all?.flatMapTo(HashSet()) { l -> l.games.map { it.key } }
+    if (had != null && libs.any { l -> l.games.any { it.key !in had } }) Music.jingle()
     Libraries.all = libs
     // New games (and ones a scrape never reached) get their description from the LaunchBox database on the device.
     io.github.zahakj.tandem.data.DetailsFill.request()
@@ -454,7 +480,18 @@ private fun Main(resumes: Int) {
     // details change, so the screens that show them find them ready instead of sorting the library mid-transition.
     if (!guest) LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { Triple(Libraries.all, Store.meta, io.github.zahakj.tandem.Privacy.view) }
-            .collectLatest { withContext(Dispatchers.Default) { Collections.warm() } }
+            .collectLatest {
+                withContext(Dispatchers.Default) { Collections.warm() }
+                // The Shelf's remembered cover shapes, read once in the background, so the first shelf opened finds them.
+                CoverShapes.load(ctx)
+            }
+    }
+    // The parts you and the people you met wear are read from text (AvatarArt.kt) in the background, a little after
+    // the start, so the Plaza's first frame doesn't parse them.
+    if (!guest) LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow {
+            io.github.zahakj.tandem.data.PlazaStore.data.let { d -> if (!d.made) emptyList() else listOf(d.me.avatar) + d.visitors.map { it.avatar } }
+        }.collectLatest { delay(3000); warmWorn(it) }
     }
     // Games copied in while Tandem is on screen show up by themselves (FolderWatch.kt); the guest copy watches nothing.
     if (!guest) io.github.zahakj.tandem.FolderWatchHost()
@@ -495,11 +532,19 @@ private fun Main(resumes: Int) {
                 // Start: the Start panel (StartPanel.kt), or inside Settings back to its first screen and out.
                 Button.Start -> if (Nav.inSettings) Nav.toggleSettings() else StartMenu.show()
                 Button.Select -> surpriseMe()
-                // In a system or collection opened from the grid, bigger or smaller cards.
-                // Elsewhere the previous or next system, collection or settings page; on Home itself each layout steps
-                // through its groups (GroupPaging.kt), so it is no business of this.
-                Button.L1, Button.R1 -> if (Nav.route == Route.Home && FolderPopup.route != null) { if (!Buttons.repeat) IconGrid.zoomTap(if (b == Button.R1) 1 else -1) }
-                    else cycle(if (b == Button.R1) 1 else -1)
+                // Inside a system, collection or genre, as a popup or a page: bigger or smaller cards in the grid view, a
+                // long jump in the others (ShoulderJump.kt), the same wherever it was opened from. In Settings the page
+                // before or after. On Home itself each layout steps through its own pages or sections (GroupPaging.kt), so
+                // it is no business of this.
+                Button.L1, Button.R1 -> {
+                    val by = if (b == Button.R1) 1 else -1
+                    val inGames = (Nav.route == Route.Home && FolderPopup.route != null) || Nav.route is Route.System || (Nav.route as? Route.Collection)?.id.let { it != null && it != io.github.zahakj.tandem.ThisWeek.ID }
+                    if (inGames) {
+                        if (!ShoulderJump.run(ctx, Store.settings.look.openView, by) && !Buttons.repeat) {
+                            if (Nav.route == Route.Home) IconGrid.zoomTap(by) else IconGrid.zoomGames(by)
+                        }
+                    } else cycle(by)
+                }
                 // L2 / R2: in a list of games, the previous or next letter (or year, rating); elsewhere a page up or down.
                 // On home itself (any layout) the Side panel command opens the side panel (SidePanel.kt); it shares R2
                 // with Page down unless rebound, so the press says which it means (Buttons.has).
@@ -513,6 +558,8 @@ private fun Main(resumes: Int) {
                     ?: run { Sounds.error(); Toasts.show(Tx.s(R.string.home_favourite_needs_game)) }
                 Button.Screenshot -> Capture.screenshot()
                 Button.Clip -> Capture.clip()
+                // The highlighted game's whole story, wherever it shows clipped (StoryBox.kt).
+                Button.Story -> StoryReader.openSelected()
             }
         }
     }
@@ -531,7 +578,9 @@ private fun Main(resumes: Int) {
         // While a popup is open the screen keeps its focus but ignores the D-pad and A, so nothing behind the
         // popup can be moved to or started.
         // (Trying layouts, A and B never get here: MainActivity hands them to LayoutSwitch.onKey first.)
+        // Y menus are composed below, outside this box: anything inside blurs while one is open (LocalBehindMenus).
         Box(Modifier.fillMaxSize().menuBackdrop().onPreviewKeyEvent { (Nav.overlayOpen || Layers.top != null) && !Layers.focusInPopup && it.isNavKey() }) {
+          CompositionLocalProvider(LocalBehindMenus provides true) {
             // The top bar lies over the screens instead of pushing them down: each screen keeps a fixed room for it
             // (none on fullscreen ones), and the bar only fades and slides in its layer. Resizing the screen area
             // during a transition would re-lay out Home's grid (sized from its height) and Settings on every frame.
@@ -585,6 +634,7 @@ private fun Main(resumes: Int) {
             }
             // Trying layouts the bar steps aside: the try-on pill takes its place (LayoutSwitchHost).
             TopBarOverlay(!fullscreen && !LayoutSwitch.open)
+          }
         }
         CornerHints()
         ScrapeBadge(fullscreen)
@@ -606,10 +656,16 @@ private fun Main(resumes: Int) {
         ChoicePickerOverlay()
         GroupMenu()
         GameMenu()
+        // System › Storage's Y menu: here, not in the System screen, or it blurs with the screen behind it.
+        StorageMenu()
         GameEditorOverlays()
         DeleteGameOverlay()
+        // A game's Emulator row (its Y card or Edit) opens the picker over both.
+        EmulatorPickerOverlay()
         ScrapeHost()
         HomeHost()
+        // A game's whole story (the Read button, or a tap on a clipped story): over every screen and popup above.
+        StoryReaderHost()
         // The welcome and the artwork setup can ask questions and take typed keys, so the confirm popup and the
         // keyboard are drawn above them.
         WelcomeOverlay()
@@ -621,6 +677,13 @@ private fun Main(resumes: Int) {
         io.github.zahakj.tandem.ui.whatsnew.WhatsNewHost()
         // Surprise me's reel of covers, over the screen it lands on (SlotSpin.kt).
         SlotSpinOverlay()
+        // Tandem Pass: the permission primer, What others see, and newcomers greeted anywhere (PassSettings.kt, PlazaScreen.kt).
+        PassOverlays()
+        PlazaArrivals()
+        // Settings › Tandem Monitor › Pick a button…: waits for the next key (MonitorSettingsRows.kt).
+        MonitorKeyPickOverlay()
+        // Settings › While playing › Companion apps (CompanionAppsSettings.kt).
+        CompanionAppsPickOverlay()
         ConfirmOverlay()
         TextEntryOverlay()
         // Over everything that can ask for it, the keyboard too.
@@ -828,28 +891,9 @@ fun routeTarget(): GroupTarget? = when (val r = Nav.route) {
     else -> null
 }
 
-/** L1 / R1: the previous or next system, collection or genre. Systems with every game hidden are skipped. */
+/** L1 / R1 in Settings: the page before or after. (Inside a system or collection they zoom or jump instead: ShoulderJump.kt.) */
 private fun cycle(by: Int) {
-    fun <T> step(list: List<T>, current: T): T? {
-        if (list.size < 2) return null
-        val i = list.indexOf(current)
-        return if (i < 0) list.first() else list[(i + by + list.size) % list.size]
-    }
     when (val r = Nav.route) {
-        is Route.System -> {
-            val ids = (Libraries.all.orEmpty().filter { Collections.visible(it.games).isNotEmpty() || it.platform.id == r.platformId }.map { it.platform.id } +
-                RommHome.systems.keys).distinct()
-            step(ids, r.platformId)?.let { Nav.replace(Route.System(it), by); Sounds.page() }
-        }
-        is Route.Collection -> {
-            val ids = if (r.id.startsWith("genre:")) {
-                Collections.genres().keys.map { "genre:$it" }
-            } else {
-                // The collections on the home screen, in their order (plus this one, if it has just become empty).
-                Collections.home().map { it.id }.let { if (r.id in it) it else it + r.id }
-            }
-            step(ids, r.id)?.let { Nav.replace(Route.Collection(it), by); Sounds.page() }
-        }
         // Settings pages: L1 and R1 flip to the page before or after, like turning pages; a subpage first goes back to its page.
         Route.Appearance, is Route.SettingsPage -> SettingsCategories.idOf(r)?.let {
             if (SettingsCategories.parentOf(it) != null) Nav.back()
@@ -881,7 +925,7 @@ private fun surpriseMe() {
 }
 
 @Composable
-private fun TopBar() {
+internal fun TopBar() {
     val ctx = LocalContext.current
     val now by rememberMinute()
     val battery by produceState(-1) {
@@ -913,7 +957,7 @@ private fun TopBar() {
         Route.Stats -> Tx.s(R.string.home_crumb_stats)
         Route.Widgets -> Tx.s(R.string.home_crumb_widgets)
         Route.Rebind -> path(Tx.s(R.string.home_crumb_controls), Tx.s(R.string.home_crumb_rebind))
-        is Route.Tool -> BuiltInApps.byId(r.id)?.title
+        is Route.Tool -> BuiltInApps.byId(r.id)?.title ?: PlazaUi.crumb(r.id)
         is Route.Manual -> Libraries.byKey(r.gameKey)?.title?.let { path(it, Tx.s(R.string.home_crumb_manual)) } ?: Tx.s(R.string.home_crumb_manual)
     }
     Row(Modifier.fillMaxWidth().height(TopBarHeight).topBarFocus().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -926,6 +970,8 @@ private fun TopBar() {
         ScrapePill()
         Spacer(Modifier.width(10.dp))
         TopBarButtons()
+        Spacer(Modifier.width(12.dp))
+        RadioStatusIcons(20.dp)
         if (battery >= 0 && Store.settings.look.battery) {
             Spacer(Modifier.width(10.dp))
             Pill(Tx.s(R.string.common_percent, battery), if (battery <= 20) Palette.Peach else Palette.Mint)

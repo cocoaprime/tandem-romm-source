@@ -1,5 +1,6 @@
 package io.github.zahakj.tandem.ui
 
+import io.github.zahakj.tandem.Button
 import io.github.zahakj.tandem.FileChecks
 import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.Tx
@@ -106,6 +107,8 @@ data class SettingRow(
     val pick: ((String) -> Unit)? = null,
     /** A miniature of one option, for the picker's cards. */
     val optionLook: (@Composable (String) -> Unit)? = null,
+    /** A line on some options (by id), under their names on the picker's cards. */
+    val optionDetails: Map<String, String>? = null,
     /** One more card at the end of the picker that does something else (Type a colour…), and what it does. */
     val pickerExtra: Pair<String, () -> Unit>? = null,
     /** For number rows the theme can decide: whether it does now. Null for rows without a "Theme" value. */
@@ -399,8 +402,18 @@ fun aboutSettings(): SettingSection {
                 en = "About Tandem",
             ) { Toasts.show(Tx.s(R.string.settings_about_hi)) },
         )
-    } + io.github.zahakj.tandem.ui.whatsnew.whatsNewRows() + reportRow())
+    } + io.github.zahakj.tandem.ui.whatsnew.whatsNewRows() + reportRow() + handbookRow())
 }
+
+/** The Handbook (HandbookScreen.kt): the guide, read on the handheld. */
+@Composable
+private fun handbookRow(): SettingRow = SettingRow(
+    Tx.s(R.string.handbook_title), "", Palette.Mint, Glyph.Handbook,
+    help = Tx.s(R.string.handbook_row_help),
+    keywords = "handbook help manual guide docs documentation instructions how to faq tutorial explain learn",
+    opens = true, action = Tx.s(R.string.handbook_read),
+    en = "Handbook",
+) { HandbookUi.open() }
 
 /** Send a bug report (BugReport.kt): a redacted zip in ROMs/tandem/reports, shared only if asked. */
 @Composable
@@ -535,6 +548,13 @@ fun SettingsLayout(
         // The bottom screen explains the setting too.
         Selection.current = row?.let { Selected.Setting(it.label, it.shownValue, it.help, it.color, it.aLabel) } ?: Selected.Home
     }
+    // Y: Learn more, the row in the Handbook (HandbookScreen.kt). A gallery above the rows keeps its own Y.
+    InterceptButtons(Nav.route.key == routeKey && !Nav.overlayOpen && Layers.top == null) { b ->
+        val line = if (b == Button.Y) lines.firstOrNull { it.key == focusedKey.value } else null
+        val row = line?.row
+        if (row != null) { HandbookUi.learn(row.en, SettingsCategories.idOf(Nav.route), line.section.en); Sounds.select() }
+        row != null
+    }
     Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 22.dp)) {
         ListScrolling(state, SettingsScrollRoom) {
             LazyColumn(
@@ -619,7 +639,7 @@ fun SettingRowCard(row: SettingRow, modifier: Modifier = Modifier, flashKey: Str
         Row(
             Modifier.fillMaxWidth()
                 .border(2.dp, row.color.copy(alpha = flash.value * 0.9f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(start = rowIconInset, end = 12.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (row.icon != null) {
@@ -773,6 +793,7 @@ fun SettingsHints(r: SettingRow?) {
         if (r != null && (r.onLeft != null || r.onRight != null)) {
             ButtonHint("◀▶", Tx.s(if (r.kind == RowKind.Slider) R.string.settings_hint_adjust else R.string.settings_hint_change), r.color)
         }
+        if (r != null) ButtonHint("Y", Tx.s(R.string.handbook_learn_more), Palette.Butter)
         ButtonHint("X", Tx.s(R.string.settings_hint_search), Palette.Sky)
         ButtonHint("B", Tx.s(R.string.common_back), Palette.Muted)
     }

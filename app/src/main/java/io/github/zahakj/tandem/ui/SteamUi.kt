@@ -90,7 +90,7 @@ object SteamUnlocks {
         if (toasts.isEmpty()) return
         job?.cancel()
         job = MainScope().launch {
-            Sounds.achievement()
+            Sounds.goodNews()
             toasts.forEachIndexed { i, t ->
                 if (i > 0) delay(SHOW_MS + 400)
                 Toasts.show(t.text, SHOW_MS, icon = t.icon)
@@ -498,8 +498,8 @@ fun SteamSignInButton(modifier: Modifier) {
         onFocus = { Selection.current = Selected.Home },
         onClick = { steamSignIn() },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(Tx.s(R.string.accounts_steam_connect), style = MaterialTheme.typography.titleSmall, color = SteamColor)
+        Box(Modifier.fillMaxSize().background(SteamColor.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Text(Tx.s(R.string.accounts_steam_connect), style = MaterialTheme.typography.titleSmall, color = legible().accent(SteamColor), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

@@ -12,6 +12,11 @@ upstream work.
 
 ## Dated changes in this fork
 
+- **9 December 2026:** incorporated upstream Tandem 0.14.3 through
+  `7fbdd1574a26e081b5fb172b48485afa52616c5d`, including its public Handbook content.
+  Preserved the RoMM API compatibility, transport, downloads, updater and Home-return fixes;
+  adapted RoMM navigation to the new layouts and kept bundle validation ahead of native-folder detection.
+
 - **6 December 2026:** preserve Home selection after closing RoMM game details,
   bound platform-grid focus scrolling and recover missing focus during held controller input.
 

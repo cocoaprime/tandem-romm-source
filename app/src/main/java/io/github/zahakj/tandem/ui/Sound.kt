@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import io.github.zahakj.tandem.Library
 import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.Tx
+import io.github.zahakj.tandem.audio.FocusHold
+import io.github.zahakj.tandem.audio.PendingPlays
 import io.github.zahakj.tandem.audio.Sfx
 import io.github.zahakj.tandem.audio.SfxSynth
 import io.github.zahakj.tandem.audio.SoundPack
@@ -59,6 +61,26 @@ object Sounds {
     private val tickets = AtomicInteger()
     private val streams = HashMap<Int, Int>()
 
+    /** Samples SoundPool has finished loading: playing one before that silently does nothing. */
+    private val ready = ConcurrentHashMap.newKeySet<Int>()
+
+    /** One play request, made on the UI thread and started on the player thread. [resolve] finds its sample then. */
+    private class Req(val resolve: () -> Int, val kind: Sfx, val vol: Float, val rate: Float, val priority: Int, val keep: Boolean, val ticket: Int, val at: Long)
+
+    /** Requests whose sample wasn't loaded yet (just after a cold start): they play once it is (player thread only). */
+    private val pending = PendingPlays<Req>()
+
+    /**
+     * Logs each play request (tag TandemSfx): whether its sample was ready and how long it took to start. Off unless
+     * the frame overlay is on (Developer) or `adb shell setprop log.tag.TandemSfx DEBUG`; read again when Tandem returns.
+     */
+    @Volatile private var debug = false
+    private const val TAG = "TandemSfx"
+
+    private fun refreshDebug() {
+        debug = DevTools.frameOverlay || runCatching { Log.isLoggable(TAG, Log.DEBUG) }.getOrDefault(false)
+    }
+
     /** Loaded sample ids by "pack/kind" and "pip/<n>". */
     private val ids = ConcurrentHashMap<String, Int>()
     /** The same for each pack's sounds, by [Sfx.ordinal] (0 = not loaded yet), so playing one builds no key string. */
@@ -89,14 +111,19 @@ object Sounds {
             }
             fileIds = next
             filesFrom = dir
-            old.filter { it != 0 }.distinct().forEach { p.unload(it) }
+            old.filter { it != 0 }.distinct().forEach { ready.remove(it); p.unload(it) }
         }
     }
 
     private var lastAt = 0L
+    /** When Tandem last played one of its own sounds (any kind): the music doesn't mistake it for someone's music. */
+    @Volatile var playedAt = 0L
+        private set
     private var lastKind: Sfx? = null
     private var lastMoveAt = 0L
     private var quietUntil = 0L
+    /** The hush is only for a highlight landing by itself ([hushLanding]): the player's own next move ends it. */
+    @Volatile private var landingHush = false
 
     // A virtual cursor from the D-pad, so ticks rise and fall a little as you move around.
     private var row = 0
@@ -107,7 +134,8 @@ object Sounds {
     fun init(ctx: Context) {
         if (pool != null) return
         rate = SynthEngine.outputRate(ctx)
-        pool = SoundPool.Builder()
+        refreshDebug()
+        val p = SoundPool.Builder()
             .setMaxStreams(8)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -117,9 +145,16 @@ object Sounds {
                     .build(),
             )
             .build()
+        // Before any load: a sample counts as ready only once SoundPool says so, and what waited for it plays then.
+        p.setOnLoadCompleteListener { _, id, status ->
+            if (status == 0) { ready.add(id); player.post { flushPending() } }
+        }
+        pool = p
         dir = File(ctx.cacheDir, "sounds").apply { mkdirs() }
         // Old cache files from earlier versions.
         dir?.listFiles()?.filter { !it.name.startsWith("v$VERSION-") }?.forEach { it.delete() }
+        // First of all, the silence that keeps the audio output awake ([prime]).
+        worker.execute { load(SILENCE) { FloatArray(rate / 5) } }
         ensurePack(SoundPack.of(Store.settings.look.soundPack))
         refreshFiles()
         worker.execute {
@@ -146,7 +181,7 @@ object Sounds {
 
     private fun unloadPack(pack: SoundPack) {
         packIds.remove(pack)
-        for (k in Sfx.entries) ids.remove("${pack.id}/${k.name}")?.let { pool?.unload(it) }
+        for (k in Sfx.entries) ids.remove("${pack.id}/${k.name}")?.let { ready.remove(it); pool?.unload(it) }
     }
 
     /** Renders (or reuses the cached file for) [key] and loads it. Runs on the worker thread. */
@@ -162,6 +197,41 @@ object Sounds {
             loading.remove(key)
         }
     }
+
+    // --- Keeping the output awake ---------------------------------------------------------------------------------
+
+    private const val SILENCE = "silence"
+    private var primeStream = 0
+    private val unprimeNow = Runnable { if (primeStream != 0) { pool?.stop(primeStream); primeStream = 0 } }
+
+    @Volatile private var primeUntil = 0L
+
+    /** The silence that keeps the output awake is (or is about to be) playing: it is Tandem's, not someone's music. */
+    val priming: Boolean get() = SystemClock.uptimeMillis() < primeUntil
+
+    /**
+     * Keeps the audio output awake for [ms]: a looping sample of silence through the same pool, usage and stream as
+     * every UI sound. Android puts an idle output to sleep a few seconds after its last sound, and on the Thor (as on
+     * many Qualcomm devices) the first short sound after that is late or clipped while the path powers up again; so
+     * is one that plays just as a game's own audio stream is torn down (it was closed). Called when Tandem comes back,
+     * while the Resume page has the highlight, and when a game is closed. Costs one silent stream; safe from any thread.
+     */
+    fun prime(ms: Long) {
+        refreshDebug()
+        if (!Store.settings.look.sounds) return
+        primeUntil = SystemClock.uptimeMillis() + ms
+        player.post {
+            val p = pool ?: return@post
+            val id = ids[SILENCE]?.takeIf { it in ready } ?: return@post
+            // Highest priority: when every stream is busy, SoundPool never takes this one for another sound.
+            if (primeStream == 0) primeStream = p.play(id, 1f, 1f, 3, -1, 1f)
+            player.removeCallbacks(unprimeNow)
+            player.postDelayed(unprimeNow, ms)
+        }
+    }
+
+    /** Lets the output sleep again: a game is starting (it has the output now), or Tandem left the screen. */
+    fun unprime() { primeUntil = 0L; player.post { player.removeCallbacks(unprimeNow); unprimeNow.run() } }
 
     // --- What the UI calls ------------------------------------------------------------------------------------
 
@@ -184,6 +254,13 @@ object Sounds {
     fun menuClose() { play(Sfx.MenuClose) }
     fun favorite() { play(Sfx.Favorite) }
     fun confirm() { play(Sfx.Confirm) }
+
+    /**
+     * The press that closes a running game: its confirm now, on the press's own frame, not when the emulator has
+     * gone (force-stopping it takes Shizuku half a second or more). The output is kept awake while the game's audio
+     * stream is torn down, so nothing that plays then is swallowed.
+     */
+    fun closeGame() { prime(3000); confirm() }
     /** An Undo (from a toast, Select or a menu) took a step back. */
     fun undo() { play(Sfx.Back) }
 
@@ -197,6 +274,8 @@ object Sounds {
     /** Stops a [holdRise] tone: let go early, or the hold confirmed and [confirm] takes over. */
     fun stopHold(ticket: Int) { if (ticket != 0) player.post { streams.remove(ticket)?.let { pool?.stop(it) } } }
     fun achievement() { play(Sfx.Achievement) }
+    /** Real good news (a new trophy or achievement, new games found): the sound, and the built-in music's jingle. */
+    fun goodNews() { play(Sfx.Achievement); Music.jingle() }
     fun key() { play(Sfx.Key) }
     fun saverIn() { play(Sfx.SaverIn) }
     fun saverOut() { play(Sfx.SaverOut) }
@@ -232,6 +311,7 @@ object Sounds {
         // The music fades out (in a quarter of a second) under the launch sound and stays off while the game runs
         // (even on the other screen).
         Music.gameLaunched()
+        unprime()
         markTail(play(Sfx.Launch, keep = true), base(Sfx.Launch))
     }
 
@@ -269,6 +349,7 @@ object Sounds {
 
     /** Tandem is leaving the screen: a launch sound that is still ringing fades out over 60 ms instead of stopping dead. */
     fun fadeTail() {
+        unprime()
         player.post {
             if (tailTicket == 0 || SystemClock.uptimeMillis() > tailUntil) return@post
             player.removeCallbacks(tailStep)
@@ -314,12 +395,20 @@ object Sounds {
     }
 
     /** No focus ticks for a moment, e.g. while Tandem comes back and puts focus where you left it. */
-    fun hush(ms: Long) { quietUntil = SystemClock.uptimeMillis() + ms }
+    fun hush(ms: Long) { quietUntil = SystemClock.uptimeMillis() + ms; landingHush = false }
+
+    /**
+     * A screen is about to put the highlight somewhere by itself (B back to a list, a page opening): no ticks while
+     * it lands, however many rows it passes or asks again, until [ms] is up or the D-pad moves. Without it a page
+     * turn in a long list ticked once per row the focus settled through, a stacked burst.
+     */
+    fun hushLanding(ms: Long = 900) { quietUntil = SystemClock.uptimeMillis() + ms; landingHush = true }
 
     /** The D-pad moved; [repeat] > 0 while it is held down. */
     fun onDirection(dx: Int, dy: Int, repeat: Int) {
         row += dy; col += dx
         holding = repeat > 0
+        if (landingHush) { landingHush = false; quietUntil = 0L }   // the player's own move ticks
         settle.direction(SystemClock.uptimeMillis())
     }
 
@@ -360,24 +449,48 @@ object Sounds {
         ensurePack(pack)
         // A recorded sound plays as it was made: no pitch nudges.
         fileIds[kind.ordinal].takeIf { it != 0 }?.let { return playId(it, kind, vol, 1f, keep = keep) }
-        val id = packIds[pack]?.get(kind.ordinal) ?: 0
-        if (id == 0) return 0
-        return playId(id, kind, vol, rate, keep = keep)
+        // Not loaded yet (just after a cold start): it plays as soon as it is, rather than not at all.
+        return submit({ packIds[pack]?.get(kind.ordinal) ?: 0 }, kind, vol, rate, keep = keep)
     }
 
-    private fun playId(id: Int, kind: Sfx, vol: Float, rate: Float, mark: Boolean = true, keep: Boolean = false): Int {
+    private fun playId(id: Int, kind: Sfx, vol: Float, rate: Float, mark: Boolean = true, keep: Boolean = false): Int =
+        submit({ id }, kind, vol, rate, mark, keep)
+
+    private fun submit(resolve: () -> Int, kind: Sfx, vol: Float, rate: Float, mark: Boolean = true, keep: Boolean = false): Int {
         if (pool == null) return 0
-        if (mark) { lastAt = SystemClock.uptimeMillis(); lastKind = kind }
+        playedAt = SystemClock.uptimeMillis()
+        if (mark) { lastAt = playedAt; lastKind = kind }
         val v = (vol * Store.settings.look.soundVolume).coerceIn(0f, 1f)
         // When all streams are busy, SoundPool drops the lowest priority first: ticks give way to everything else.
         val priority = when (kind) { Sfx.Move, Sfx.Key -> 0; Sfx.Launch, Sfx.Achievement -> 2; else -> 1 }
         val r = rate.coerceIn(0.5f, 2f)
         val ticket = tickets.incrementAndGet().let { if (it == 0) tickets.incrementAndGet() else it }
+        val req = Req(resolve, kind, v, r, priority, keep, ticket, SystemClock.uptimeMillis())
         player.post {
-            val stream = pool?.play(id, v, v, priority, 0, r) ?: 0
-            if (keep && stream != 0) streams[ticket] = stream
+            val id = resolve()
+            if (id != 0 && id in ready) start(req, id) else {
+                pending.add(req, req.at)
+                if (debug) Log.d(TAG, "${kind.name} waits: sample ${if (id == 0) "not made yet" else "still loading"}")
+            }
         }
         return ticket
+    }
+
+    /** Starts [req] with sample [id] (player thread). */
+    private fun start(req: Req, id: Int) {
+        // AYN may have Tandem at the bottom screen's (often silent) volume: asks for the focus back first (Music).
+        Music.ensureHeard()
+        val stream = pool?.play(id, req.vol, req.vol, req.priority, 0, req.rate) ?: 0
+        if (req.keep && stream != 0) streams[req.ticket] = stream
+        if (debug) Log.d(TAG, "${req.kind.name} played=${stream != 0} latency=${SystemClock.uptimeMillis() - req.at}ms primed=${primeStream != 0}")
+    }
+
+    /** A sample finished loading: what waited for it plays now, unless it waited too long (player thread). */
+    private fun flushPending() {
+        if (pending.size == 0) return
+        val now = SystemClock.uptimeMillis()
+        val due = pending.drain(now) { r -> r.resolve().let { id -> id != 0 && id in ready } }
+        for ((req, _) in due) start(req, req.resolve())
     }
 
     private fun base(kind: Sfx): Float = when (kind) {
@@ -422,15 +535,13 @@ object Music {
     private var app: Context? = null
     private var player: MediaPlayer? = null
     private var queue = ArrayDeque<File>()
-    private var visible = false
+    @Volatile private var visible = false
     private var fade = 0f
     private var duck = 1f
     private var dim = 1f
-    private var gameUp = false
-    private var hasFocus = false
-    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var gameUp = false
     /** Another app was playing when we came back: leave it alone until next time. */
-    private var yielded = false
+    @Volatile private var yielded = false
 
     var now by mutableStateOf<NowPlaying?>(null)
         private set
@@ -454,8 +565,23 @@ object Music {
 
     fun init(ctx: Context) { app = ctx.applicationContext }
 
-    /** Tandem is on screen. */
-    fun resume() {
+    /**
+     * The Tandem windows on screen. Android can run a second home activity for a moment (after an update, or when it
+     * brings the launcher back), and that one stopping must not silence the one still showing: the music stops only
+     * when none is left.
+     */
+    private val shownBy = HashSet<Int>()
+
+    /**
+     * Tandem ([owner], an activity) is in front again: called at once when it comes back (MainActivity.onStart),
+     * before any frame. It decides whether someone else's music has the stage and takes the audio focus now, so the
+     * very first press back from a game or a sleep is heard (see [FocusHold]); the music itself starts a moment
+     * later ([resume]), once the first frames are drawn. Calling it again for the same return changes nothing.
+     */
+    fun front(owner: Any) {
+        val id = System.identityHashCode(owner)
+        if (visible && id in shownBy) return
+        shownBy += id
         visible = true
         dim = 1f
         // Back from a game: whatever is still playing is that game, left open behind Tandem (an emulator keeps its audio
@@ -467,21 +593,68 @@ object Music {
         // (back from the screensaver with an emulator left running) plays through its audio stream too; that isn't
         // someone's music either, and taking it for that kept the theme's music off after every screensaver.
         val gameOpen = io.github.zahakj.tandem.RunningGames.list.isNotEmpty()
-        yielded = !fromGame && !gameOpen && am != null && am.isMusicActive && player == null && !SynthEngine.running
-        refresh()
+        // Tandem's own sounds play on the same stream: a click or whoosh still ringing (the Home press that brought
+        // Tandem back) made it look like someone's music, and the music stayed off. So does the silence that keeps the
+        // output awake (Sounds.prime), which starts as Tandem comes back: taken for someone's music, it kept the music
+        // off (and the focus away, so AYN played Tandem at the bottom screen's volume) after every wake.
+        val ownSound = SystemClock.uptimeMillis() - Sounds.playedAt < 2500 || Sounds.priming
+        // Our own music still fading out (Tandem left and came straight back) is on that stream too: taken for someone's
+        // music, it kept Tandem silent until the next time it left the screen.
+        val ownFade = SystemClock.uptimeMillis() - stoppedAt < 4000
+        yielded = !ownFade && !fromGame && !gameOpen && !ownSound && am != null && am.isMusicActive && player == null && !SynthEngine.running
+        if (yielded) Log.i(TAG, "Music: other music is playing, staying quiet")
+        holdWanted(fresh = true)
     }
 
-    /** Tandem left the screen (a game is running, or the device slept): fade out and stop completely. */
-    fun pause() {
+    /** Tandem ([owner]) is on screen and its first frames are drawn: the music starts (or carries on). */
+    fun resume(owner: Any) {
+        front(owner)
+        refresh()
+        heal()
+    }
+
+    /**
+     * While Tandem is on screen, every few seconds: music that should play and doesn't starts again, and music that kept
+     * quiet for someone else's comes back once theirs has stopped. Whatever stopped it (a focus change, a race at start),
+     * it never stays off until Tandem happens to leave the screen and come back.
+     */
+    private val healer = object : Runnable {
+        override fun run() {
+            if (!visible) return
+            main.postDelayed(this, HEAL_MS)
+            val look = Store.settings.look
+            if (gameUp || jingling || playing) return
+            if (yielded) {
+                if (audio()?.isMusicActive == true) return
+                yielded = false
+            }
+            if (!look.music) { holdWanted(); return }
+            Log.i(TAG, "Music: should be playing and isn't, starting it again")
+            refresh()
+        }
+    }
+
+    private fun heal() { main.removeCallbacks(healer); main.postDelayed(healer, HEAL_MS) }
+    private const val HEAL_MS = 5_000L
+    private const val TAG = "Tandem"
+    /** When the music last stopped, so its fade-out isn't taken for someone else's music. */
+    private var stoppedAt = 0L
+
+    /** [owner] left the screen (a game is running, or the device slept): with no Tandem window left, fade out and stop. */
+    fun pause(owner: Any) {
+        shownBy -= System.identityHashCode(owner)
+        if (shownBy.isNotEmpty()) { Log.i(TAG, "Music: another Tandem window stopped, still showing"); return }
         visible = false
+        main.removeCallbacks(healer)
         stopAll()
+        abandonFocus()
     }
 
     /** Re-reads the settings: starts, stops, switches track or changes volume. */
     fun refresh() {
         val look = Store.settings.look
-        if (!look.music || !visible || yielded || gameUp) { stopAll(); return }
-        if (!requestFocus()) { stopAll(); return }
+        if (!look.music || !visible || yielded || gameUp) { stopAll(); holdWanted(); return }
+        if (!holdFocus(FocusHold.Gain.Music)) { stopAll(); return }
         val files = files()
         if (files.isNotEmpty()) {
             SynthEngine.stop()
@@ -494,38 +667,70 @@ object Music {
         } else {
             stopFile()
             val ctx = app ?: return
-            val song = Tracks.byId(trackId()) ?: pieces().first()
             SynthEngine.volume = synthVolume()
-            // The built-in soundtrack plays through its pieces: the next one each time a song comes round.
-            SynthEngine.onLooped = { main.post { nextPiece() } }
+            // A jingle is playing: it hands back to the groove by itself when it ends.
+            if (jingling) return
+            val song = Tracks.byId(trackId()) ?: Tracks.of(Store.settings.look.soundtrackId)
+            // The groove loops on by itself, without a seam; it changes only when another is picked or on Next song.
+            SynthEngine.onLooped = null
             SynthEngine.play(ctx, song)
             now = NowPlaying(song.id, song.title, own = false)
         }
     }
 
-    /** The chosen built-in soundtrack's pieces. */
-    private fun pieces() = Tracks.of(Store.settings.look.soundtrackId)
-
     /**
-     * The built-in piece playing now, or the one to start with: a random one of the chosen soundtrack, once per run
-     * and again when another soundtrack is chosen.
+     * The built-in groove playing now: the chosen soundtrack's, or the one Next song moved on to since ([skipped],
+     * which only counts while that soundtrack is still the chosen one).
      */
     fun trackId(): String {
-        val pieces = pieces()
-        return builtInTrack?.takeIf { id -> pieces.any { it.id == id } } ?: pieces.random().id.also { builtInTrack = it }
+        val chosen = Store.settings.look.soundtrackId
+        skipped?.takeIf { it.first == chosen }?.let { return it.second }
+        return Tracks.of(chosen).id
     }
 
-    private var builtInTrack: String? = null
+    /** Next song on the built-in music: (the soundtrack chosen then, the groove it moved on to). */
+    private var skipped: Pair<String, String>? = null
 
     private fun nextPiece() {
-        val ids = pieces().map { it.id }
-        builtInTrack = ids[(ids.indexOf(builtInTrack) + 1) % ids.size]
+        val ids = Tracks.ids
+        skipped = Store.settings.look.soundtrackId to ids[(ids.indexOf(trackId()) + 1) % ids.size]
         refresh()
     }
 
-    /** Next song: another file (the theme pack's or the music folder's), or the soundtrack's next piece. */
+    /** A soundtrack was picked (perhaps the same one again): it plays, whatever Next song moved on to before. */
+    fun backToChosen() {
+        if (skipped == null) return
+        skipped = null
+        refresh()
+    }
+
+    /** Next song: another file (the theme pack's or the music folder's), or the next of the built-in grooves. */
     fun skip() {
-        if (files().isNotEmpty()) { stopFile(); next() } else nextPiece()
+        if (files().isNotEmpty()) { stopFile(); next() } else { jingling = false; nextPiece() }
+    }
+
+    /** A jingle is playing (or about to); [refresh] leaves it be. */
+    private var jingling = false
+    private var lastJingle = 0L
+
+    /**
+     * Good news (new games found, an achievement): the built-in music's short jingle cuts in, when the built-in
+     * music is what plays right now, then the groove comes back. At most once a minute, so news in a row isn't a
+     * medley. Safe from any thread.
+     */
+    fun jingle() {
+        main.post {
+            val now = SystemClock.uptimeMillis()
+            val look = Store.settings.look
+            val song = Tracks.jingle
+            if (jingling || now - lastJingle < 60_000 || !look.music || !visible || yielded || gameUp) return@post
+            if (!SynthEngine.running || playsFiles) return@post
+            val ctx = app ?: return@post
+            lastJingle = now
+            jingling = true
+            SynthEngine.onFinished = { main.post { if (jingling) { jingling = false; refresh() } } }
+            SynthEngine.play(ctx, song, quick = true)
+        }
     }
 
     /** Files play (the theme pack's or the music folder's) rather than the built-in soundtrack. */
@@ -537,7 +742,7 @@ object Music {
             ?: Tx.s(if (files().isNotEmpty()) R.string.sound_source_folder else R.string.sound_source_builtin)
 
     /** A game is starting: fade out now, and stay quiet until Tandem is back in front or the game has closed. */
-    fun gameLaunched() { gameUp = true; stopAll(fast = true) }
+    fun gameLaunched() { gameUp = true; stopAll(fast = true); abandonFocus() }
 
     /** The launched game failed to start or is no longer running. */
     fun gameClosed() { if (gameUp) { gameUp = false; refresh() } }
@@ -560,43 +765,113 @@ object Music {
 
     /** Fades out and stops; [fast] (a game launching) takes a quarter of a second, so the launch sound has the room. */
     private fun stopAll(fast: Boolean = false) {
+        if (playing) stoppedAt = SystemClock.uptimeMillis()
+        jingling = false
         SynthEngine.stop(if (fast) 0.25f else SynthEngine.FADE_SECONDS)
         fadeTo(0f, if (fast) 0.16f else 0.08f) { stopFile() }
-        abandonFocus()
     }
 
     // --- Audio focus ---------------------------------------------------------------------------------------------
 
     private fun audio(): AudioManager? = app?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+    /** The focus Tandem holds now and its kind; one lock, as the sound player's thread can ask for it too ([ensureHeard]). */
+    private val focusLock = Any()
+    private var focusRequest: AudioFocusRequest? = null
+    private var focusGain: FocusHold.Gain? = null
+    private val hasFocus: Boolean get() = focusRequest != null
+
+    /**
+     * What a focus change means. Each request has a listener of its own, so a change reaching an older request
+     * (Tandem asking again as a new client, see [holdFocus]) is told apart and ignored.
+     */
+    private fun focusListener(req: () -> AudioFocusRequest?) = AudioManager.OnAudioFocusChangeListener { change ->
+        if (synchronized(focusLock) { focusRequest } !== req()) return@OnAudioFocusChangeListener
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> { duck = 1f; applyVolume(); if (visible) refresh() }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.25f; applyVolume() }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { SynthEngine.stop(); fadeTo(0f) { player?.takeIf { it.isPlaying }?.pause() } }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { jingling = false; SynthEngine.stop(); fadeTo(0f) { player?.takeIf { it.isPlaying }?.pause() } }
             // Lost to another app for good, unless it's the game Tandem just started: that one's back is a fresh start.
-            AudioManager.AUDIOFOCUS_LOSS -> { hasFocus = false; if (!gameUp) yielded = true; stopAll() }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                Log.i(TAG, "Music: another app took the sound")
+                synchronized(focusLock) { focusRequest = null; focusGain = null }
+                if (!gameUp) yielded = true
+                stopAll()
+            }
         }
     }
 
-    private fun requestFocus(): Boolean {
-        if (hasFocus) return true
+    /**
+     * Holds the focus of kind [gain]. [fresh] asks again even when it is held, as a new client: the new request
+     * carries the window that has the focus now (AYN keeps the one from the first request), and the old one is let
+     * go only after, so no other app gets the focus back in between. Safe from any thread; false when refused.
+     */
+    private fun holdFocus(gain: FocusHold.Gain, fresh: Boolean = false): Boolean = synchronized(focusLock) {
+        if (!fresh && focusGain == gain && focusRequest != null) return true
         val am = audio() ?: return false
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        var made: AudioFocusRequest? = null
+        val req = AudioFocusRequest.Builder(if (gain == FocusHold.Gain.Music) AudioManager.AUDIOFOCUS_GAIN else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setOnAudioFocusChangeListener(focusListener, main)
+            .setOnAudioFocusChangeListener(focusListener { made }, main)
             .setWillPauseWhenDucked(false)
             .build()
-        focusRequest = req
-        hasFocus = am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        return hasFocus
+        made = req
+        val old = focusRequest
+        val granted = runCatching { am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED }.getOrDefault(false)
+        if (granted) {
+            focusRequest = req
+            focusGain = gain
+            if (old != null && old !== req) runCatching { am.abandonAudioFocusRequest(old) }
+        }
+        granted || (old != null && focusRequest === old)
     }
 
-    private fun abandonFocus() {
-        val req = focusRequest ?: return
-        audio()?.abandonAudioFocusRequest(req)
+    private fun abandonFocus() = synchronized(focusLock) {
+        val req = focusRequest ?: return@synchronized
         focusRequest = null
-        hasFocus = false
+        focusGain = null
+        runCatching { audio()?.abandonAudioFocusRequest(req) }
+    }
+
+    /** The focus Tandem should hold right now ([FocusHold.want]). */
+    private fun wanted(): FocusHold.Gain? {
+        val look = Store.settings.look
+        return FocusHold.want(visible, gameUp, yielded, look.music, look.sounds)
+    }
+
+    /** Holds what [wanted] says, or lets the focus go. */
+    private fun holdWanted(fresh: Boolean = false) {
+        val gain = wanted()
+        if (gain == null) abandonFocus() else holdFocus(gain, fresh)
+    }
+
+    /**
+     * The library's window on the top screen has the focus again (back from a game, the screen woke, a popup on the
+     * other screen closed): ask for the audio focus afresh, so AYN plays Tandem at the top screen's volume at once.
+     */
+    fun windowFocused() {
+        topFocused = true
+        if (visible) holdWanted(fresh = true)
+    }
+
+    /** The library's top-screen window lost the focus (to the bottom screen, a dialog, another app). */
+    fun windowUnfocused() { topFocused = false }
+
+    @Volatile private var topFocused = false
+    private val heardGate = FocusHold.Gate()
+
+    /**
+     * Just before a UI sound starts (on the sound player's thread): if AYN has Tandem on its bottom-screen list while
+     * the library is on the top screen and in front, ask for the focus again first. The request is answered (and
+     * the volume changed) before it returns, so this very sound is heard. Costs one property read otherwise.
+     */
+    fun ensureHeard() {
+        if (!visible || !topFocused || ScreenRoles.libraryOnBottom) return
+        if (!FocusHold.listed(AynProps.audioUids(), android.os.Process.myUid())) return
+        if (!heardGate.allow(SystemClock.uptimeMillis())) return
+        val gain = wanted() ?: return
+        Log.i(TAG, "Sound: AYN had Tandem at the bottom screen's volume, asking for the focus again")
+        holdFocus(gain, fresh = true)
     }
 
     // --- The user's own files --------------------------------------------------------------------------------
@@ -650,4 +925,17 @@ object Music {
         }
         main.postAtTime(tick, FADE, SystemClock.uptimeMillis())
     }
+}
+
+/**
+ * AYN's dual-screen volume list ([FocusHold]): the uids GameAssistant plays at the bottom screen's volume. Read
+ * through Android's own property store (shared memory, no process, no binder), so it is cheap enough before every
+ * sound. Null where it can't be read (another device, or Android refuses): nothing is asked for again then.
+ */
+internal object AynProps {
+    private val get: java.lang.reflect.Method? by lazy {
+        runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java) }.getOrNull()
+    }
+
+    fun audioUids(): String? = runCatching { get?.invoke(null, "sys.audio.uids") as? String }.getOrNull()
 }

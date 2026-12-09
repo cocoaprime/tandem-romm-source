@@ -83,7 +83,7 @@ internal fun SystemPage(e: SystemEntry, maxWidth: Dp, maxHeight: Dp, onChanged: 
     // another one the default never moves the card under the highlight.
     val players = p.players
     val default = if (p.isApps) null else players.firstOrNull()
-    val emus = if (p.isApps) emptyList() else p.allPlayers.withIndex().sortedBy { if (it.value in players) 0 else 1 }
+    val emus = if (p.isApps) emptyList() else io.github.zahakj.tandem.PlayerChoices.oneEdenDuo(p.allPlayers).withIndex().sortedBy { if (it.value in players) 0 else 1 }
     val hasSecond = Facts.run { ensure(ctx); hasSecondScreen }
     val mode = GameCompanion.systemMode(p)
     val modes = GameCompanion.choices(DeckGames.suits(p.id, default?.packageName))
@@ -387,7 +387,7 @@ private fun EmulatorCard(spec: LaunchSpec, installed: Boolean, isDefault: Boolea
         else -> Palette.Peach
     }
     ChoiceCard(color, isDefault, modifier.height(84.dp), onClick) { focused ->
-        Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(start = rowIconInset, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (installed && spec.component != LaunchSpec.ANY_APP) {
                 AppIcon(spec.packageName, Modifier.size(44.dp))
             } else {
@@ -401,7 +401,7 @@ private fun EmulatorCard(spec: LaunchSpec, installed: Boolean, isDefault: Boolea
                         isDefault -> Tx.s(R.string.library_system_emu_default)
                         // Quiet until highlighted: a loud "Make default" on every card drowned out the one in use.
                         installed -> Tx.s(if (focused) R.string.library_system_emu_make_default else R.string.library_system_emu_installed)
-                        else -> spec.origin?.let { Tx.s(R.string.library_system_emu_get_from, it) } ?: Tx.s(R.string.library_system_emu_get)
+                        else -> spec.origin?.takeIf { it == io.github.zahakj.tandem.CocoonPlatforms.ORIGIN }?.let { Tx.s(R.string.library_system_emu_get_from, it) } ?: Tx.s(R.string.library_system_emu_get)
                     },
                     style = MaterialTheme.typography.labelMedium, color = if (installed && !isDefault && !focused) Palette.Muted else color,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -416,7 +416,7 @@ private fun EmulatorCard(spec: LaunchSpec, installed: Boolean, isDefault: Boolea
 private fun FolderCard(name: String, detail: String, state: String, color: Color, glyph: Glyph, modifier: Modifier, onClick: () -> Unit) {
     FocusCard(modifier.height(72.dp), glow = color, shape = RoundedCornerShape(16.dp), lifts = false, onClick = onClick) {
         Row(
-            Modifier.fillMaxSize().background(Palette.NightDeep.copy(alpha = 0.35f)).padding(horizontal = 10.dp),
+            Modifier.fillMaxSize().background(Palette.NightDeep.copy(alpha = 0.35f)).padding(start = rowIconInset, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlyphChip(glyph, color, size = 40.dp)

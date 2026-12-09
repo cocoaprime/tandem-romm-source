@@ -53,7 +53,7 @@ class RedactTest {
 
     @Test fun keyedValuesAndTokens() {
         assertEquals("GET https://api.example.com/v1?key=<redacted>&q=zelda", clean("GET https://api.example.com/v1?key=abc123&q=zelda"))
-        assertEquals("ssid=<redacted> password: <redacted>", clean("ssid=Benzene password: opensesame"))
+        assertEquals("ssid=<redacted> password: <redacted>", clean("ssid=Birchwood password: opensesame"))
         assertEquals("Authorization: Bearer <redacted>", clean("Authorization: Bearer eyJhbGciOi.J9xyz"))
         assertEquals("devid <redacted>", clean("devid 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b"))
         assertEquals("https://<redacted>@host.example/x", clean("https://user:pw@host.example/x"))

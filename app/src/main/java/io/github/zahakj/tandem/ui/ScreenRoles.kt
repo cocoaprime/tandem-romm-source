@@ -3,7 +3,6 @@ package io.github.zahakj.tandem.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -20,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import io.github.zahakj.tandem.LaunchDisplay
 import io.github.zahakj.tandem.MainActivity
 import io.github.zahakj.tandem.R
 import io.github.zahakj.tandem.Tx
@@ -49,8 +49,7 @@ object ScreenRoles {
     var swappedAt = 0L
         private set
 
-    private fun secondary(ctx: Context): Display? =
-        ctx.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull()
+    private fun secondary(ctx: Context): Display? = LaunchDisplay.presentation(ctx)
 
     /** The library is on the bottom screen right now. */
     val libraryOnBottom: Boolean
@@ -60,7 +59,8 @@ object ScreenRoles {
     fun xSwaps(): Boolean = if (io.github.zahakj.tandem.LibraryGuest.up) false else when (Store.settings.look.xButton) {
         "swap" -> true
         "search" -> false
-        else -> (IconGrid.enabled || Orbit.enabled || StageMode.enabled) && Nav.route == Route.Home
+        // Stage keeps X for Find (its page's games, StageHome.kt), like search everywhere else.
+        else -> (IconGrid.enabled || Orbit.enabled) && Nav.route == Route.Home
     }
 
     /** X: swaps the screens when that's what X does here. Returns false when X should search instead. */
@@ -122,9 +122,14 @@ object ScreenRoles {
         return BottomScreen.showOn(activity)
     }
 
-    /** Games open on the main display; the activity always lives there, so nothing special is needed. */
-    @Suppress("UNUSED_PARAMETER")
-    fun gameLaunchOptions(ctx: Context): Bundle? = null
+    /**
+     * Games open on the main display, said outright with two screens: without it Android starts a new task on the
+     * screen keys last went to, which is the bottom one just after the companion opened there (or after a touch on it).
+     */
+    fun gameLaunchOptions(ctx: Context): Bundle? =
+        if (io.github.zahakj.tandem.LaunchDisplay.dualScreen(ctx))
+            android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle()
+        else null
 }
 
 /**

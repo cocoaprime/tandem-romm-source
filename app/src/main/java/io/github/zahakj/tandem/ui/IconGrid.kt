@@ -202,6 +202,9 @@ class MovingTile(val key: String, val folder: String?, val order: SnapshotStateL
 }
 
 object IconGrid {
+    /** Tiles whose Y opens their edit screen at once: their lift would hold only Open and Edit. */
+    private val STRAIGHT_TO_EDIT = setOf(TileKind.System, TileKind.Collection, TileKind.Genres, TileKind.Genre, TileKind.Folder)
+
     /** The icon grid is the home layout. */
     val enabled: Boolean get() = Store.settings.look.homeLayout == "grid"
 
@@ -262,6 +265,12 @@ object IconGrid {
 
     /** Opens the tile menu for [key]. */
     fun openMenu(key: String, folder: String?) {
+        // A system, list or folder tile's lift would only offer Open (which A does) and Edit: Y goes straight to Edit.
+        val item = menuData?.first?.item(key)
+        if (item != null && item.kind in STRAIGHT_TO_EDIT && !GridSelect.on(folder) && !isGapKey(key)) {
+            TileEditor.open(key, folder)
+            return
+        }
         FocusMemory.forget(MENU_ROUTE)
         choosingFolder = false
         folderPage = null
@@ -1112,10 +1121,11 @@ private fun TileGrid(
     // (one emphasized 220 ms tween, a plain scroll: every tile stays drawn, nothing fades). The distance is worked out
     // from tiles that are laid out now, instead of animateScrollToItem towards a tile that isn't laid out yet (which
     // estimates the way and can jump there).
-    var focusedIndex by remember { mutableStateOf(targetIndex) }
+    // Where the highlight is, or is headed (SlotFocus.want): the pages, the z order and the scrolling follow it.
+    val nav = remember { SlotFocus().also { it.want = targetIndex } }
     if (paged) {
         val perPage = (m.rows * m.cols).coerceAtLeast(1)
-        val at = if (movingIndex >= 0) movingIndex else focusedIndex
+        val at = if (movingIndex >= 0) movingIndex else nav.want
         val page = when {
             at >= 0 -> at / perPage
             at == -2 -> -1
@@ -1181,7 +1191,7 @@ private fun TileGrid(
             EmptySlot(
                 m.tile, corner, labelRoom,
                 arrive.graphicsLayer { val s = zoom.scale; scaleX = s; scaleY = s }.takesFocus(route, key, key == target),
-                onFocus = { focusedIndex = i; onFocus(EmptySpotItem) },
+                onFocus = { onFocus(EmptySpotItem) },
                 onClick = { IconGrid.openMenu(key, null) },
                 hovered = dropHere,
             )
@@ -1197,7 +1207,7 @@ private fun TileGrid(
                 w, fitSpan(span), m.tile, cellH, m.gap, labelRoom,
                 arrive.graphicsLayer { val s = zoom.scale; scaleX = s; scaleY = s }.onPlaced { SwapFx.tiles[item.key] = it }.takesFocus(route, item.key, item.key == target),
                 moving = moving?.key == item.key,
-                onFocus = { focusedIndex = i; onFocus(item) },
+                onFocus = { onFocus(item) },
                 // Held and moved by touch, it is dragged whole (it keeps its own taps and long press).
                 drag = Modifier.gridTouch(item.key, null, item, span, watchOnly = true).graphicsLayer { alpha = if (lifted) 0.28f else 1f },
             ) else CoveredSlot(m.tile, cellH)
@@ -1209,7 +1219,7 @@ private fun TileGrid(
                 arrive.graphicsLayer { val s = zoom.scale; scaleX = s; scaleY = s }.onPlaced { SwapFx.tiles[item.key] = it }.takesFocus(route, item.key, item.key == target),
                 moving = moving?.key == item.key,
                 marked = marked,
-                onFocus = { focusedIndex = i; onFocus(item) },
+                onFocus = { onFocus(item) },
                 onClick = {
                     when {
                         GridSelect.on(null) -> GridSelect.toggle(null, item.key)
@@ -1235,20 +1245,29 @@ private fun TileGrid(
         zone.gapPx = with(density) { m.gap.toPx() }
         zone.turnPage = if (!paged) null else { dir ->
             val perPage = (m.rows * m.cols).coerceAtLeast(1)
-            val pageNow = focusedIndex.coerceAtLeast(0) / perPage
+            val pageNow = nav.want.coerceAtLeast(0) / perPage
             val last = (keys.size - 1).coerceAtLeast(0) / perPage
-            focusedIndex = ((pageNow + dir).coerceIn(0, last)) * perPage
+            nav.want = ((pageNow + dir).coerceIn(0, last)) * perPage
         }
     }
     val dropArea = Modifier.onGloballyPositioned { zone.coords = it }
     // Rows and columns hold under a fast or held D-pad: focus moves slot by slot (SlotFocus).
-    val nav = remember { SlotFocus() }
-    val moveKeys = Modifier.onPreviewKeyEvent { e -> moving != null && handleMoveKey(e, lanes, vertical, if (paged) m.cols else 0) || slotKey(e, nav, route, keys, owners, lanes, vertical) }
+    val moveKeys = Modifier.onPreviewKeyEvent { e -> moving != null && handleMoveKey(e, lanes, vertical, if (paged) m.cols else 0) || slotKey(e, nav, route, keys, owners, lanes, vertical, state::places) }
     val place = reorderPlacement(keys, lanes)
-    val scrolling: @Composable (@Composable () -> Unit) -> Unit = { content ->
-        if (paged) NoAutoScrolling(content) else PaddedScrolling(m.margin + m.tile * 0.25f, content)
+    // The grid scrolls after the highlight itself (FollowSlots), never by focus: pages slide (above), the rest glides.
+    val scrolling: @Composable (@Composable () -> Unit) -> Unit = { content -> NoAutoScrolling(content) }
+    val widgetsAt = off + cells.size
+    FollowSlots(
+        state, nav, vertical, lanes, first = off, slots = cells.size, pad = m.margin + m.tile * 0.25f, follow = !paged && movingIndex < 0,
+    ) { want ->
+        when {
+            want >= 0 -> want + off
+            want == SlotFocus.CARD && off == 1 -> 0
+            want == SlotFocus.WIDGETS -> widgetsAt
+            else -> -1
+        }
     }
-    val resumeFocus = Modifier.onFocusChanged { if (it.isFocused) { focusedIndex = -2; onResumeFocus() } }
+    val resumeFocus = Modifier.onFocusChanged { if (it.isFocused) { nav.left(SlotFocus.CARD); onResumeFocus() } }
     // The travelling ring, over the tiles and the same size as their grid; it waits while a swap flies them in.
     val ringLayer: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
         if (travel != null) Spacer(
@@ -1272,10 +1291,13 @@ private fun TileGrid(
                 }
                 itemsIndexed(cells, key = { i, _ -> keys[i] }, contentType = { i, it -> cellType(keys[i], it) }) { i, item ->
                     // Only the tiles gaining or losing focus recompose for their z order, not every visible tile.
-                    val front by remember(i) { androidx.compose.runtime.derivedStateOf { i == focusedIndex } }
-                    Box((if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (front || keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i]), contentAlignment = Alignment.Center) { tileContent(i, item) }
+                    val front by remember(i) { androidx.compose.runtime.derivedStateOf { i == nav.want } }
+                    Box((if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (front || keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i], i), contentAlignment = Alignment.Center) { tileContent(i, item) }
                 }
-                if (Widgets.homeVisible()) item("widgets", span = { GridItemSpan(maxLineSpan) }) { HomeWidgetsRow(inset = 0.dp) }
+                if (Widgets.homeVisible()) item("widgets", span = { GridItemSpan(maxLineSpan) }) {
+                    // Its own row scrolls by focus as before; the grid glides to it (FollowSlots).
+                    Box(Modifier.onFocusChanged { if (it.hasFocus) nav.left(SlotFocus.WIDGETS) }) { PaddedScrolling { HomeWidgetsRow(inset = 0.dp) } }
+                }
             }
             ringLayer()
         } else {
@@ -1302,8 +1324,8 @@ private fun TileGrid(
                     }
                     itemsIndexed(cells, key = { i, _ -> keys[i] }, contentType = { i, it -> cellType(keys[i], it) }) { i, item ->
                         // Only the tiles gaining or losing focus recompose for their z order, not every visible tile.
-                        val front by remember(i) { androidx.compose.runtime.derivedStateOf { i == focusedIndex } }
-                        Box((if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (front || keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i]), contentAlignment = Alignment.Center) { tileContent(i, item) }
+                        val front by remember(i) { androidx.compose.runtime.derivedStateOf { i == nav.want } }
+                        Box((if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (front || keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i], i), contentAlignment = Alignment.Center) { tileContent(i, item) }
                     }
                 }
                 ringLayer()
@@ -1311,7 +1333,7 @@ private fun TileGrid(
             if (paged) {
                 val perPage = m.rows * m.cols
                 val pages = ceil(cells.size / perPage.toFloat()).toInt()
-                if (pages > 1) PageDots(pages, (focusedIndex.coerceAtLeast(0)) / perPage)
+                if (pages > 1) PageDots(pages, (nav.want.coerceAtLeast(0)) / perPage)
             }
         }
     }
@@ -1487,7 +1509,7 @@ private fun GridHeroBanner(items: List<GridItem>, modifier: Modifier) {
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 )
             } else if (hero != null) {
-                Box(Modifier.fillMaxSize().fadeMask(0f to 1f, 0.6f to 0.9f, 1f to 0f).fadeMaskHorizontal(0f to 0.4f, 0.55f to 1f)) {
+                Box(Modifier.fillMaxSize().fadeMask(listOf(0f to 1f, 0.6f to 0.9f, 1f to 0f), listOf(0f to 0.4f, 0.55f to 1f))) {
                     KenBurns(hero, Modifier.fillMaxSize(), moving = Store.settings.look.kenBurns)
                 }
             } else {
@@ -1539,7 +1561,7 @@ private fun RowDetails(items: List<GridItem>, pip: Boolean, modifier: Modifier) 
                 // The hero strip: the item's wide art, faded into the wallpaper on every side (no band, no frame).
                 if (hero != null && wide) Box(
                     Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.42f)
-                        .fadeMask(0f to 0f, 0.3f to 1f, 0.7f to 1f, 1f to 0f).fadeMaskHorizontal(0f to 0f, 0.45f to 0.85f, 1f to 0.35f),
+                        .fadeMask(listOf(0f to 0f, 0.3f to 1f, 0.7f to 1f, 1f to 0f), listOf(0f to 0f, 0.45f to 0.85f, 1f to 0.35f)),
                 ) { KenBurns(hero, Modifier.fillMaxSize(), moving = kenBurns) }
                 Row(
                     Modifier.align(Alignment.CenterStart).fillMaxWidth(if (hero != null && wide) 0.7f else 1f)
@@ -1857,7 +1879,8 @@ internal fun gridCanGrab(): Boolean {
 @Composable
 private fun rememberWobble(on: Boolean): androidx.compose.runtime.State<Float> {
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
-    val still = Motion.style == AnimationStyle.Off || Store.settings.reduceMotion
+    // Rests once Tandem has settled too (a tile left carried with nobody there).
+    val still = Motion.style == AnimationStyle.Off || Store.settings.reduceMotion || Ambient.settled
     LaunchedEffect(on, still) {
         if (!on || still) { a.animateTo(0f, tween(140)); return@LaunchedEffect }
         a.animateTo(1f, tween(110))
@@ -2002,32 +2025,58 @@ private fun handleMoveKey(e: KeyEvent, lanes: Int, vertical: Boolean, page: Int 
  * The D-pad on a grid of slots, worked out from the slots (GridSlots.stepFocus) instead of Compose's nearest-item
  * search, which could slip to the row above or below over gaps, widgets and pages when moving fast. Each cell gets
  * a requester; [item] / [cell]: what has focus and the cell the D-pad came in on (a widget covers several).
+ *
+ * [want] is the slot the highlight is on or on its way to (-2: the wide card, -3: the widgets row), which the grid's
+ * scrolling follows (FollowSlots); [pending] the tile the D-pad moved to that isn't laid out yet: it takes the focus
+ * as soon as it is. [lastEvent]: the key event handled last, so a held D-pad's repeat handed over more than once (the
+ * activity's speed-up, MainActivity) still moves one slot: a grid steps at the steady key repeat rate.
  */
 internal class SlotFocus {
     private val requesters = HashMap<String, androidx.compose.ui.focus.FocusRequester>()
-    val composed = HashSet<String>()
     var item = -1
     var cell = -1
+    var want by androidx.compose.runtime.mutableIntStateOf(-1)
+    var pending by mutableStateOf<String?>(null)
+    var lastEvent: Any? = null
+    var lastStamp = 0L
 
     fun requester(key: String) = requesters.getOrPut(key) { androidx.compose.ui.focus.FocusRequester() }
+
+    /** Slot [index] ([key]) took the focus, however it got there. */
+    fun landed(key: String, index: Int) {
+        want = index
+        if (pending == key) pending = null
+    }
+
+    /** The focus went somewhere other than a slot ([CARD], [WIDGETS]): nothing is waiting any more. */
+    fun left(to: Int) {
+        want = to
+        pending = null
+    }
+
+    companion object {
+        const val CARD = -2
+        const val WIDGETS = -3
+    }
 }
 
-/** Gives grid cell [key] its requester for [SlotFocus]. */
-@Composable
-internal fun Modifier.slotFocus(nav: SlotFocus, key: String): Modifier {
-    androidx.compose.runtime.DisposableEffect(nav, key) {
-        nav.composed.add(key)
-        onDispose { nav.composed.remove(key) }
-    }
-    return this.then(Modifier.focusRequester(nav.requester(key)))
-}
+/** Gives grid cell [key] (slot [index]) its requester for [SlotFocus], and tells it when the focus lands there. */
+internal fun Modifier.slotFocus(nav: SlotFocus, key: String, index: Int): Modifier =
+    this.then(Modifier.focusRequester(nav.requester(key))).onFocusChanged { if (it.hasFocus) nav.landed(key, index) }
+
+/** True when the item with [key] is laid out in this grid now (on screen, or partly), so it can take the focus. */
+internal fun LazyGridState.places(key: String): Boolean = layoutInfo.visibleItemsInfo.any { it.key == key }
 
 /**
  * A D-pad press on a grid with [keys] in its slots ([owners]: who covers each cell; [lanes]: rows of a sideways grid,
  * columns of an up-and-down one): one cell along the same row or column, every press and every key repeat. False
- * at the grid's edge, so focus can leave it (the dock, the strip, the Resume page).
+ * at the grid's edge, so focus can leave it (the dock, the strip, the Resume page). [placed]: that slot's tile is laid
+ * out now and can take the focus at once; otherwise it waits as [SlotFocus.pending] while the grid glides to it.
  */
-internal fun slotKey(e: KeyEvent, nav: SlotFocus, route: String, keys: List<String>, owners: IntArray, lanes: Int, vertical: Boolean): Boolean {
+internal fun slotKey(
+    e: KeyEvent, nav: SlotFocus, route: String, keys: List<String>, owners: IntArray, lanes: Int, vertical: Boolean,
+    placed: (String) -> Boolean,
+): Boolean {
     // B with tiles marked clears the marks here too, whichever window the keys reach (see handleMoveKey).
     if ((e.key == Key.Back || e.key == Key.ButtonB) && IconGrid.selecting != null && IconGrid.moving == null && IconGrid.menu == null) {
         if (e.type == KeyEventType.KeyUp) GridSelect.clear()
@@ -2041,11 +2090,19 @@ internal fun slotKey(e: KeyEvent, nav: SlotFocus, route: String, keys: List<Stri
         Key.DirectionDown -> if (vertical) 1 to 0 else 0 to 1
         else -> return false
     }
+    // The same repeat handed over again (a held D-pad speeds up elsewhere): one step per repeat here, steady.
+    // (The same object with the same time and count: a pooled event reused for the next repeat differs.)
+    val native = e.nativeKeyEvent
+    val stamp = native.eventTime * 1000 + native.repeatCount.coerceAtMost(999)
+    if (native === nav.lastEvent && stamp == nav.lastStamp) return true
+    nav.lastEvent = native
+    nav.lastStamp = stamp
     val cur = keys.indexOf(FocusMemory.get(route))
     if (cur < 0) return false
     val from = if (nav.item == cur && nav.cell >= 0) nav.cell else cur
-    val c = GridSlots.stepFocus(keys.size, owners, lanes, cur, from, dLine, dLane)
-    if (c == null) {
+    val move = SlotNav.next(keys.size, owners, lanes, cur, from, dLine, dLane, waiting = nav.pending != null)
+    if (move == SlotMove.Wait || move == SlotMove.Stay) return true
+    if (move !is SlotMove.To) {
         if (route == Route.Home.key) {
             IconGrid.leftFrom = keys[cur]
             // Towards the dock: straight to it (the last icon used there, or the middle one). Left to focus search, a
@@ -2060,15 +2117,18 @@ internal fun slotKey(e: KeyEvent, nav: SlotFocus, route: String, keys: List<Stri
         }
         return false
     }
-    if (c < 0) return true
-    val o = owners.getOrElse(c) { -1 }.let { if (it >= 0) it else c }
-    val k = keys.getOrNull(o)?.takeIf { !isCoveredKey(it) } ?: return true
-    nav.item = o
-    nav.cell = c
-    if (k in nav.composed && runCatching { nav.requester(k).requestFocus() }.isSuccess) return true
-    // Not composed yet (far along a page): remembered, and the grid brings it in and focuses it.
+    val k = keys.getOrNull(move.item)?.takeIf { !isCoveredKey(it) } ?: return true
+    nav.item = move.item
+    nav.cell = move.cell
+    // Where the highlight is going, at once: the next repeat steps on from here even before the tile has the focus,
+    // so a held D-pad never stalls on a tile still sliding in.
     FocusMemory.remember(route, k)
-    Nav.focusTick++
+    nav.want = move.item
+    nav.pending = k
+    // Laid out: it takes the focus now (landed clears pending). Otherwise the grid glides to it and it takes it then
+    // (FollowSlots). Never focus a tile that is only composed ahead (prefetched, not placed), and never a focus
+    // hand-back (Nav.focusTick): that asked every item on the screen again and jumped the grid with scrollToItem.
+    if (placed(k)) runCatching { nav.requester(k).requestFocus() }
     return true
 }
 
@@ -2244,11 +2304,11 @@ private fun TileMenuPanel(catalog: GridCatalog, arranged: List<String>) {
 }
 
 /**
- * Y on a tile: it lifts where it is with a short card beside it. Open and Edit, and Close game while the game runs:
- * the one thing worth having this close to hand, since it can't wait for the edit screen. Everything else is in Edit
+ * Y on a tile: it lifts where it is with a short card beside it. Open and Edit, Close game while the game runs, and on a
+ * game its quick options (gameQuickActions). Systems, lists and folders skip the card (IconGrid.openMenu). Everything else is in Edit
  * (TileEditor.kt); holding Y picks the tile up to move it.
  */
-private fun liftSpec(t: TileMenuTarget, item: GridItem, ctx: Context): MenuSpec {
+internal fun liftSpec(t: TileMenuTarget, item: GridItem, ctx: Context): MenuSpec {
     val widget = item.kind == TileKind.Widget
     val actions = buildList {
         val pkg = item.pkg?.takeIf { item.kind == TileKind.App }
@@ -2260,12 +2320,14 @@ private fun liftSpec(t: TileMenuTarget, item: GridItem, ctx: Context): MenuSpec 
             pkg != null -> appMenuActions(ctx, pkg, done = { IconGrid.closeMenu() }, close = { IconGrid.closeMenu() }).firstOrNull { it.id == "open" }?.let { add(it) }
             else -> add(openAction(t, item))
         }
-        if (item.kind != TileKind.Now) add(MenuAction("edit", Tx.s(R.string.grid_lift_edit), Glyph.Wand, Palette.Lavender) {
+        // A game still open can be closed from here too, as from its game menu: right under Resume.
+        runningOf(item.game?.takeIf { item.kind == TileKind.Game || item.kind == TileKind.Now })?.let { r -> add(closeGameAction(ctx, r) { IconGrid.closeMenu() }) }
+        // A game's quick options: what people change most without opening the whole edit screen.
+        item.game?.takeIf { item.kind == TileKind.Game }?.let { g -> addAll(gameQuickActions(g, t)) }
+        if (item.kind != TileKind.Now) add(MenuAction("edit", Tx.s(R.string.grid_lift_edit), Glyph.Pencil, Palette.Lavender) {
             IconGrid.closeMenu()
             TileEditor.open(t.key, t.folder)
         })
-        // A game still open can be closed from here too, as from its game menu.
-        runningOf(item.game?.takeIf { item.kind == TileKind.Game || item.kind == TileKind.Now })?.let { r -> add(closeGameAction(ctx, r) { IconGrid.closeMenu() }) }
     }
     val movable = item.kind != TileKind.Now && t.folder?.let { IconGridStore.folder(it)?.sort == FolderSort.MANUAL } != false
     return MenuSpec(
@@ -2278,6 +2340,23 @@ private fun liftSpec(t: TileMenuTarget, item: GridItem, ctx: Context): MenuSpec 
             WidgetView(w, GridWidgets.sizeFor(GridWidgets.span(t.key)), Modifier.fillMaxSize(), WidgetArea.Top, interactive = false, grid = true)
         } else LiftedTileArt(item)
     }
+}
+
+/**
+ * A game tile's quick options on Y, between Play and Edit: favourite it, the emulator it plays in (only when there is
+ * a choice), and its pictures (the one each screen shows). Everything else is in Edit.
+ */
+private fun gameQuickActions(g: io.github.zahakj.tandem.Game, t: TileMenuTarget): List<MenuAction> = buildList {
+    val meta = Store.get(g.key)
+    add(MenuAction("fav", Tx.s(if (meta.favorite) R.string.menus_game_unfavorite else R.string.menus_game_favorite), Glyph.Heart, Palette.Peach,
+        value = if (meta.favorite) "♥" else null) { toggleFavorite(g) })
+    emulatorAction(g, quick = true)?.let(::add)
+    val pins = listOfNotNull(meta.topArt, meta.bottomArt).size
+    add(MenuAction("art", Tx.s(R.string.menus_game_art), Glyph.Screens, Palette.Butter,
+        value = if (pins > 0) Tx.s(R.string.library_screenart_yours) else null, help = Tx.s(R.string.menus_game_art_help)) {
+        IconGrid.closeMenu()
+        ScreenArtUi.open(g, t)
+    })
 }
 
 /** Open (or Play, or Resume) for a tile. */
@@ -2376,12 +2455,11 @@ internal fun tileMenuSpec(t: TileMenuTarget, item: GridItem, catalog: GridCatalo
                 IconGrid.closeMenu()
             })
         }
-        if (item.game != null || item.platformId != null || item.collectionId != null || item.kind == TileKind.Genres || item.kind == TileKind.Genre) {
-            add(MenuAction("options", Tx.s(if (item.game != null) R.string.grid_menu_game_options else R.string.grid_menu_sort_view), Glyph.Sort, Palette.Sky) {
+        // A game's own options are its edit screen's (GameEdit.kt), which a game tile's Edit opens.
+        if (item.game == null && (item.platformId != null || item.collectionId != null || item.kind == TileKind.Genres || item.kind == TileKind.Genre)) {
+            add(MenuAction("options", Tx.s(R.string.grid_menu_sort_view), Glyph.Sort, Palette.Sky) {
                 IconGrid.menu = null
-                val g = item.game
                 when {
-                    g != null -> Nav.openMenu(g)
                     item.platformId != null -> Nav.openGroupMenu(GroupTarget.System(item.platformId))
                     item.kind == TileKind.Genres -> Nav.openGroupMenu(GroupTarget.Genres)
                     item.kind == TileKind.Genre -> Nav.openGroupMenu(GroupTarget.Collection(item.key))
@@ -2389,7 +2467,7 @@ internal fun tileMenuSpec(t: TileMenuTarget, item: GridItem, catalog: GridCatalo
                 }
             })
         }
-        if (FolderLooks.designable(item)) add(MenuAction("design", Tx.s(R.string.grid_menu_design), Glyph.Wand, Palette.Lavender) {
+        if (FolderLooks.designable(item)) add(MenuAction("design", Tx.s(R.string.grid_menu_design), Glyph.Theme, Palette.Lavender) {
             IconGrid.closeMenu(); FolderDesign.open(t.key)
         })
         val fid = item.folderId?.takeIf { isFolder }
@@ -2589,6 +2667,7 @@ fun IconGridMenuHost() {
  */
 @Composable
 private fun HomeFolderPanel(catalog: GridCatalog) {
+    val ctx = LocalContext.current
     val id = IconGrid.openFolder
     val shown = rememberLatest(id)
     val visible = id != null
@@ -2608,7 +2687,7 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
         val key = "folder:$id"
         catalog.item(key)?.let { tileMorph(key.takeIf { IconGrid.openedFrom == it }, it.art, it.color) }
     }
-    OverlayPanel(visible, onClose = close, morph = morph) {
+    OverlayPanel(visible, onClose = close, morph = morph, blursBehindMenus = true) {
         val fid = shown ?: return@OverlayPanel
         // Gone, or hidden away while open (its own menu, or the private-mode combo): close it.
         val folder = IconGridStore.folder(fid)?.takeIf { Privacy.canShowHomeFolder(it) }
@@ -2659,8 +2738,11 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
                     Sounds.page()
                     Toasts.show(Tx.s(R.string.grid_view_switched, FolderViews.label(next)))
                 }
-                // L1 / R1: bigger or smaller tiles in here, as on the home grid.
-                b == Button.L1 || b == Button.R1 -> if (!Buttons.repeat) IconGrid.zoomTap(if (b == Button.R1) 1 else -1)
+                // L1 / R1: bigger or smaller tiles in a grid, as on the home grid; a long jump in the other views (ShoulderJump.kt).
+                b == Button.L1 || b == Button.R1 -> {
+                    val by = if (b == Button.R1) 1 else -1
+                    if (!ShoulderJump.run(ctx, folder.view, by) && !Buttons.repeat) IconGrid.zoomTap(by)
+                }
             }
             true
         }
@@ -2686,6 +2768,8 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
                 selecting -> SelectPill(fid, compact = true)
                 else -> {
                     ButtonHint("X", FolderViews.label(FolderViews.next(folder.view)), Palette.Sky); Spacer(Modifier.width(10.dp))
+                    ButtonHint("L1", "", Palette.Sky); Spacer(Modifier.width(3.dp))
+                    ButtonHint("R1", Tx.s(ShoulderJump.label(folder.view)), Palette.Sky); Spacer(Modifier.width(10.dp))
                     ButtonHint("Y", Tx.s(R.string.grid_hint_options), Palette.Butter)
                     if (!sorted && folder.view == FolderViews.GRID) { Spacer(Modifier.width(10.dp)); ButtonHint("Y", Tx.s(R.string.grid_hint_hold_move), Palette.Muted, tappable = false) }
                 }
@@ -2767,11 +2851,13 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
                 // What's inside rises in one after another as the panel opens (not when scrolled to later).
                 val openedAt = remember(fid) { android.os.SystemClock.uptimeMillis() }
                 val corner = tile * Store.settings.look.gridRoundness.coerceIn(0f, 0.5f)
-                PaddedScrolling {
+                // Held Up / Down: the rows glide after the highlight, as on the home grid (FollowSlots).
+                FollowSlots(state, nav, vertical = true, lanes = cols, first = 0, slots = cells.size, pad = 40.dp, follow = moving == null || moving.carried) { it }
+                NoAutoScrolling {
                     LazyVerticalGrid(
                         GridCells.Fixed(cols),
                         Modifier.fillMaxSize().onGloballyPositioned { zone.coords = it }.fadingEdges(state).onPreviewKeyEvent { e ->
-                            moving != null && handleMoveKey(e, cols, vertical = true) || slotKey(e, nav, route, keys, IntArray(0), cols, vertical = true)
+                            moving != null && handleMoveKey(e, cols, vertical = true) || slotKey(e, nav, route, keys, IntArray(0), cols, vertical = true, state::places)
                         },
                         state = state,
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = FocusRoom),
@@ -2782,7 +2868,7 @@ private fun HomeFolderPanel(catalog: GridCatalog) {
                             val fresh = remember { android.os.SystemClock.uptimeMillis() - openedAt < 450 }
                             Box(
                                 // Tiles glide to new places on the same spring as on the home grid (a bulk move, a sort).
-                                (if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i]).then(if (fresh) Modifier.riseIn(fid, 0, 18.dp, 0.82f, delayMs = 70L + minOf(i, 11) * 24L) else Modifier),
+                                (if (isGapKey(keys[i])) Modifier else Modifier.animateItem(placementSpec = place)).zIndex(if (keys[i] == moving?.key) 1f else 0f).slotFocus(nav, keys[i], i).then(if (fresh) Modifier.riseIn(fid, 0, 18.dp, 0.82f, delayMs = 70L + minOf(i, 11) * 24L) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (item == null) {
@@ -2854,7 +2940,7 @@ fun FolderSheet(
             .graphicsLayer { shape = RoundedCornerShape(30.dp); clip = true; shadowElevation = 24f * density }
             .background(Palette.Card.copy(alpha = 0.97f)).swallowTaps(),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = 16.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 16.dp, top = FocusRoom, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(Palette.CardHigh).swallowTaps(onBack).padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,

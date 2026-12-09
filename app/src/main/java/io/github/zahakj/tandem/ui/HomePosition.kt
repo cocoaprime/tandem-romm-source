@@ -3,6 +3,7 @@ package io.github.zahakj.tandem.ui
 /** Restore the platform being left, independently of a local/remote game selection or stale Home target. */
 internal fun rememberHomeSystemReturn(from: Route?, to: Route, layout: String): Boolean {
     if (to != Route.Home || from !is Route.System || from.folder != null) return false
+    if (layout == "console") ConsoleWorld.reset()
     val target = LayoutFocus.target(layout, LayoutSpot(system = from.platformId))
     target.home?.let { FocusMemory.restore(Route.Home.key, it) }
     // These Home layouts focus a stage; the platform is remembered separately from that stage's focus key.

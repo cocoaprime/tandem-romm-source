@@ -17,6 +17,8 @@ import io.github.zahakj.tandem.ui.Themes
 
 class MainActivity : ComponentActivity() {
     companion object {
+        /** The Tandem activities started now (see onStop). */
+        private val showing = HashSet<Int>()
         /** How long the bottom screen stays hidden in the background before it is taken down (see parkBottom). */
         private const val KEEP_BOTTOM_MS = 5 * 60_000L
 
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity() {
         io.github.zahakj.tandem.ui.CocoonSetup.init(this)
         io.github.zahakj.tandem.data.ExtrasStore.init(this)
         io.github.zahakj.tandem.data.WeekStore.init(this)
+        io.github.zahakj.tandem.data.PlazaStore.init(this)
         io.github.zahakj.tandem.data.ControllerStore.init(this)
         // Swap A and B / Swap X and Y from an older setup become bindings.
         io.github.zahakj.tandem.ui.Prompts.migrateSwaps()
@@ -135,6 +138,8 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         Gamepads.tandemFocused = hasFocus
+        // The audio focus follows the top screen's window focus, so AYN plays Tandem at the top screen's volume (Music).
+        if (live?.get().let { it == null || it === this }) { if (hasFocus) Music.windowFocused() else Music.windowUnfocused() }
         if (!hasFocus) HomeButton.reset()
         if (hasFocus) {
             Updates.daily(this)
@@ -205,8 +210,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        showing += System.identityHashCode(this)
         // Hosted Android widgets update only while the library is in front (AppWidgets.kt).
         io.github.zahakj.tandem.ui.AppWidgetHosting.start(this)
+        // Tandem Pass passes while Tandem is in front (or, with Pass while playing, behind a game too).
+        io.github.zahakj.tandem.pass.TandemPass.front(this, true)
         // Home is bringing the game back instead (HomeBack): Tandem is only passing through, so nothing comes back yet.
         if (homeBack) return
         returned()
@@ -214,6 +222,12 @@ class MainActivity : ComponentActivity() {
 
     /** Tandem is in front again (see onStart). */
     private fun returned() {
+        // Back from a game, the first press (Resume, close it) must be heard at once: the audio output is woken now,
+        // while the first frames draw, rather than by that press's own sound (Sounds.prime).
+        Sounds.prime(5_000)
+        // And the audio focus is taken now, before the first frame: until Tandem holds it, AYN plays it at the bottom
+        // screen's volume, often zero (FocusHold). The music itself starts once the first frames are drawn.
+        Music.front(this)
         io.github.zahakj.tandem.ui.PipMind.startIdle()
         // Tandem is in front: its own bottom screen covers the bottom-screen home (SecondaryHome.kt), which gives
         // back the library it showed while an app had the top screen (LibraryGuest). The controls come back at once;
@@ -252,7 +266,7 @@ class MainActivity : ComponentActivity() {
         }
         pendingMusic = io.github.zahakj.tandem.ui.AfterFrames.run(frames = 2, delayMs = 220) {
             pendingMusic = null
-            Music.resume()
+            Music.resume(this@MainActivity)
         }
         pendingGuest = io.github.zahakj.tandem.ui.AfterFrames.run(frames = 2, delayMs = 600) {
             pendingGuest = null
@@ -315,7 +329,8 @@ class MainActivity : ComponentActivity() {
         if (parked != null && !io.github.zahakj.tandem.data.SystemPrefs.data.singleScreen && parked.unpark()) {
             // Just back: the bottom-screen home underneath is told a moment later (guestBack).
             if (pendingGuest == null) GameCompanion.tandemBelow = true
-            GameCompanion.dismiss(afterMs = 450)
+            // The companion stays over it until this screen has drawn a few frames (its art in), never a blank page.
+            GameCompanion.dismissOnce({ parked.drawn >= 4 || !parked.isShowing }, minMs = 450, maxMs = 1_500)
             return
         }
         bottomScreen?.dismiss()
@@ -324,6 +339,18 @@ class MainActivity : ComponentActivity() {
         // Back from a game: the companion on the bottom screen (GameCompanion.kt) goes once the details cover it, so
         // Android's own bottom-screen launcher never shows in between.
         GameCompanion.dismiss(afterMs = if (bottomScreen != null) 450 else 0)
+        leftBehindCheck()
+    }
+
+    /**
+     * Home was pressed to bring the game back (HomeBack) but it had gone (closed outside Tandem): its companion was
+     * kept for it, and nothing would close it, so the middle button then held up a companion for a game that no
+     * longer runs. A moment after Tandem is back and still in front, a companion left behind goes.
+     */
+    private fun leftBehindCheck() {
+        handler.postDelayed({
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && GameCompanion.up()) GameCompanion.dismissLeftBehind()
+        }, 2_500)
     }
 
     /** Applies a change to the swap-screens setting right away. */
@@ -381,8 +408,14 @@ class MainActivity : ComponentActivity() {
         // The screen going off, or Tandem's own screensaver, isn't leaving: the library is still what shows on waking.
         if (getSystemService(android.os.PowerManager::class.java)?.isInteractive != false && !Dreaming.active) UpdateReturn.mark(this, false)
         homeBack = false
-        io.github.zahakj.tandem.ui.AppWidgetHosting.stop()
-        io.github.zahakj.tandem.ui.PipMind.stopIdle()
+        showing -= System.identityHashCode(this)
+        // Android can run a second home activity for a moment (after an update, or bringing the launcher back): that
+        // one stopping isn't Tandem leaving the screen, so widgets, Bump and Pip carry on for the one still showing.
+        if (showing.isEmpty()) {
+            io.github.zahakj.tandem.ui.AppWidgetHosting.stop()
+            io.github.zahakj.tandem.pass.TandemPass.front(this, false)
+            io.github.zahakj.tandem.ui.PipMind.stopIdle()
+        }
         // The next cold start opens in this theme's colour (a no-op unless the theme changed).
         StartLook.remember(this, Themes.target)
         stoppedSinceIntent = true
@@ -391,8 +424,12 @@ class MainActivity : ComponentActivity() {
         // Left again before the return work ran: play time still counts (cancelPending records it); the rest
         // isn't needed any more.
         cancelPending()
-        Sounds.fadeTail()
-        Music.pause()
+        // Sound and music are global: an older library stopping after a newer one took over (Android briefly runs
+        // two after a restart or a new task, see onCreate) must not fade or stop what the one in front plays.
+        if (live?.get().let { it == null || it === this }) {
+            Sounds.fadeTail()
+            Music.pause(this)
+        }
         val screen = bottomScreen
         if (WakeGate.keepBottomScreen(Dreaming.active, screen?.isShowing == true, io.github.zahakj.tandem.data.SystemPrefs.data.singleScreen)) {
             // Only Tandem's screensaver covers the top screen: the bottom screen stays, as the window this device hands
@@ -623,6 +660,9 @@ class MainActivity : ComponentActivity() {
 
     /** Controller A selects and B goes back, the same as on a console; every button follows the bindings (Bindings.kt). */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Settings waits for the button to open Tandem Monitor with (Pick a button…), when the accessibility service
+        // didn't already catch it: any key, volume too.
+        if (io.github.zahakj.tandem.monitor.KeyCapture.offer(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount)) return true
         // Volume goes straight to Android (it reaches the app in front first): nothing of Tandem's sits in its way.
         if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(event)

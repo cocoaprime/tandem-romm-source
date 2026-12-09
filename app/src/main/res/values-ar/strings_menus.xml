@@ -17,9 +17,9 @@
     <string name="menus_game_upnext_add">أضف إلى «على الدور»</string>
     <string name="menus_game_unpin_home">أزل من الرئيسية</string>
     <string name="menus_game_pin_home">ثبّت في الرئيسية</string>
-    <string name="menus_game_native">ابنِ نسخة أصلية</string>
-    <string name="menus_game_native_help">يعيد Peanuts Native بناءها لتعمل بلا محاكي، مرة واحدة فقط (من 5 إلى 40 دقيقة). بعدها يشغّلها «العب» تشغيلًا أصليًا.</string>
-    <string name="menus_game_native_building">جارٍ البناء الأصلي</string>
+    <string name="menus_game_native">ابنِ نسخة مُحسَّنة</string>
+    <string name="menus_game_native_help">يعيد Peanuts Native بناءها لتعمل بلا محاكي، مرة واحدة فقط (من 5 إلى 40 دقيقة). بعدها يشغّلها «العب» تشغيلًا مُحسَّنًا.</string>
+    <string name="menus_game_native_building">جارٍ بناء النسخة المُحسَّنة</string>
     <string name="menus_game_notes">الملاحظات</string>
     <string name="menus_game_notes_help">ملاحظات هذه اللعبة، في ROMs/notes.</string>
     <string name="menus_game_manual">الكتيّب</string>
@@ -28,7 +28,8 @@
     <string name="menus_game_achievements">الإنجازات</string>
     <string name="menus_game_achievements_help">كل إنجازات Steam في هذه اللعبة، ومدى ندرة كل منها.</string>
     <string name="menus_game_achievements_ra_help">كل إنجازات RetroAchievements في هذه اللعبة، مع التصفية والندرة وتلميحات اللاعبين.</string>
-    <string name="menus_game_edit">تعديل التفاصيل</string>
+    <string name="menus_game_edit">تعديل اللعبة</string>
+    <string name="menus_game_edit_no_art">بلا صور</string>
     <plurals name="menus_game_edit_locked">
         <item quantity="zero">لا شيء مقفل</item>
         <item quantity="one">خانة مقفلة</item>
@@ -37,13 +38,26 @@
         <item quantity="many">%1$d خانة مقفلة</item>
         <item quantity="other">%1$d خانة مقفلة</item>
     </plurals>
-    <string name="menus_game_edit_help">التفاصيل المقفلة تبقى كما ضبطتها: لا يلمسها الجلب ولا استيراد gamelist.</string>
+    <string name="menus_game_edit_help">صورها وتفاصيلها ومحاكيها ومجلداتها وغيرها، في مكان واحد. التفاصيل المقفلة تبقى كما ضبطتها.</string>
     <string name="menus_game_emulator">المحاكي</string>
     <string name="menus_game_emulator_none">غير مثبّت</string>
-    <string name="menus_game_emulator_help">المحاكي الذي تبدأ فيه هذه اللعبة. الزر A يعرض كل المحاكيات المثبّتة؛ أولها اختيار المنصّة نفسها.</string>
-    <string name="menus_game_emulator_system">اختيار المنصّة</string>
+    <string name="menus_game_emulator_help">المحاكي الذي تبدأ فيه هذه اللعبة. الزر A يعرض كل محاكٍ يقدر على تشغيلها، وما يفعله كلٌّ منها.</string>
     <string name="menus_game_emulator_get">ثبّت محاكيًا لـ %1$s من «المنصّات»</string>
-    <string name="menus_game_emulator_switch">ثبّت محاكيًا آخر لتبدّل إليه</string>
+    <string name="menus_emu_does_start">يشغّل اللعبة</string>
+    <string name="menus_emu_does_resume">يكمل اللعبة إن كانت تعمل</string>
+    <string name="menus_emu_does_menu">يفتح قائمة المحاكي نفسه</string>
+    <string name="menus_emu_does_native">يشغّل النسخة المجهّزة في Peanuts</string>
+    <string name="menus_emu_does_prepare">جهّزها أولًا بزر «Prepare» في Peanuts</string>
+    <string name="menus_emu_does_switch2">لا يشغّل ألعاب Switch 2 أحدٌ سواه</string>
+    <string name="menus_emu_src_builtin">مدمج</string>
+    <string name="menus_emu_src_cocoon">من Cocoon</string>
+    <string name="menus_emu_src_yours">من ملفك platforms.json</string>
+    <string name="menus_emu_default">الافتراضي</string>
+    <string name="menus_emu_chosen">لهذه اللعبة</string>
+    <string name="menus_emu_note_default">افتراضيّ %1$s تختاره من «المنصّات»</string>
+    <string name="menus_emu_note_switch2">ألعاب Switch 2 لا تعمل إلا في نسخة مخصّصة من Peanuts Native</string>
+    <string name="menus_emu_peanuts_custom">Peanuts Native (نسخة مخصّصة)</string>
+    <string name="menus_emu_now">ستبدأ %1$s في %2$s</string>
     <string name="menus_game_screen">تبدأ على</string>
     <string name="menus_game_screen_top">الشاشة العلوية</string>
     <string name="menus_game_screen_bottom">الشاشة السفلية</string>
@@ -53,7 +67,8 @@
     <string name="menus_game_companion_help">ما تعرضه الشاشة السفلية بينما تُلعب هذه اللعبة على العلوية.</string>
     <string name="menus_game_companion_help_deck">ما تعرضه الشاشة السفلية بينما تُلعب هذه اللعبة على العلوية. «لوحة اللمس» لوحة مفاتيح ولوحة تتبّع للعبة.</string>
     <string name="menus_game_companion_system">اختيار المنصّة</string>
-    <string name="menus_game_art">اختر الصور</string>
+    <string name="menus_game_art">الصور</string>
+    <string name="menus_game_art_help">صورها، والصورة التي تعرضها كل شاشة: اختر بنفسك أو دع Tandem يختار.</string>
     <string name="menus_game_scrape">اجلب صور هذه اللعبة</string>
     <string name="menus_game_unhide">أظهر هذه اللعبة</string>
     <string name="menus_game_hide">أخفِ هذه اللعبة</string>
@@ -108,6 +123,7 @@
     <string name="menus_confirm_cancel">إلغاء</string>
 
     <string name="menus_search_prompt">⌕ ألعاب، تطبيقات، إعدادات</string>
+    <string name="menus_search_find_in">⌕ ابحث في %1$s</string>
     <string name="menus_search_results">النتائج</string>
     <string name="menus_search_empty">اكتب بضعة أحرف</string>
     <string name="menus_search_none">لا نتائج لـ «%1$s»</string>
@@ -129,14 +145,19 @@
         <item quantity="other">%1$d نتيجة أو أكثر</item>
     </plurals>
     <string name="menus_search_play">العب</string>
+    <string name="menus_search_go_to">خذني إليها</string>
     <string name="menus_search_options">خيارات</string>
     <string name="menus_search_keys">لوحة المفاتيح</string>
 
     <string name="menus_keyboard_space">مسافة</string>
-    <string name="menus_keyboard_done">تم</string>
+    <string name="menus_keyboard_done">تمّ</string>
     <string name="menus_keyboard_type">اكتب</string>
     <string name="menus_keyboard_delete">حذف</string>
     <string name="menus_keyboard_cancel">إلغاء</string>
+    <string name="menus_keyboard_show">إظهار</string>
+    <string name="menus_keyboard_hide">إخفاء</string>
+    <string name="menus_keyboard_paste">لصق</string>
+    <string name="menus_keyboard_nothing_copied">لا شيء منسوخ بعد</string>
 
     <string name="menus_time_short_under">أقل من 1د</string>
     <plurals name="menus_time_short_minutes">
@@ -237,7 +258,7 @@
     <string name="menus_app_icon_packs_none">لا توجد حزم أيقونات. وحزم السمات التي فيها أيقونات منصّات تعرضها هنا</string>
     <string name="menus_app_icon_packs">من حزم أيقوناتك</string>
     <string name="menus_pick_picture">الصورة</string>
-    <string name="menus_search_filter_system">الجهاز</string>
+    <string name="menus_search_filter_system">المنصّة</string>
     <string name="menus_search_filter_genre">النوع</string>
     <string name="menus_search_filter_year">السنة</string>
     <string name="menus_search_filter_rating">التقييم</string>

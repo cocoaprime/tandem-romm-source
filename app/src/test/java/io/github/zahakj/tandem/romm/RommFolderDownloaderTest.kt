@@ -44,6 +44,30 @@ class RommFolderDownloaderTest {
         ScanCache.Listing(0, entries.filter { it.isFile }.map { it.name }, entries.filter { it.isDirectory }.map { it.name })
     }
 
+    @Test fun incompleteBundleCannotReappearAsAnUpstreamUnpackedSwitchGame() {
+        val switch = psx.copy(id = "switch", extensions = setOf("nsp", "xci"))
+        val games = temp.newFolder("mixed").canonicalFile
+        val bundle = File(games, "Synthetic game").apply { mkdirs() }
+        File(bundle, "base/exefs/main").apply { parentFile.mkdirs(); writeBytes(byteArrayOf(1)) }
+        RommInstalledBundle.write(bundle, RommBundleRecord(origin, "Synthetic game", 2, "switch", null,
+            mapOf("base/exefs/main" to 1, "base/romfs/missing" to 1)))
+        assertTrue(finder(switch).walk(games, switch, null, 0, null).isEmpty())
+        assertTrue(finder(switch).find(games, games, main = false).games.values.flatten().isEmpty())
+    }
+
+    @Test fun switchFolderDetectionKeepsPublishedRommIdentityAndRequiredAddons() {
+        val switch = psx.copy(id = "switch", extensions = setOf("nsp", "xci"))
+        val games = temp.newFolder("switch").canonicalFile
+        val bundle = File(games, "Synthetic game").apply { mkdirs() }
+        val parts = mapOf("Game.nsp" to 1L, "Game [0100000000000800][v1].nsp" to 1L)
+        parts.keys.forEach { File(bundle, it).writeBytes(byteArrayOf(1)) }
+        RommInstalledBundle.write(bundle, RommBundleRecord(origin, "Synthetic game", 2, "switch", "Game.nsp", parts))
+        val game = finder(switch).walk(games, switch, null, 0, null).single()
+        assertEquals("switch/Synthetic game", game.key)
+        assertEquals(parts, game.rommBundle!!.record.files)
+        assertNull(game.group)
+    }
+
     private fun downloader(parts: Map<String, ByteArray>, state: File, beforeOpen: (Int) -> Unit = {}): RommFolderDownloader {
         val originals = parts.values.toList()
         return RommFolderDownloader(RommStreamTransport { url, _, _ ->

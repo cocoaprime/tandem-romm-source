@@ -58,31 +58,89 @@ object PeanutsNative {
     fun installed(): Boolean = PACKAGES.any(Emulators::isInstalled)
 
     /** [pkg]'s row for [game]. */
-    fun of(game: Game, pkg: String): Entry? = libraries[pkg]?.let { match(it, game.file.path, game.title) }
+    fun of(game: Game, pkg: String): Entry? =
+        if (game.platform.id == GameFinder.SWITCH2) switch2Row(libraries, pkg, game.file.path, game.title)
+        else libraries[pkg]?.let { match(it, game.file.path, game.title) }
+
+    /**
+     * [pkg]'s row for a game of the Switch 2 system: only the custom build ([PLUS]) plays those, and only a row for
+     * the game's own file or folder counts, since a match by name could be the Switch game of the same name.
+     */
+    internal fun switch2Row(libs: Map<String, Map<String, Entry>>, pkg: String, path: String, title: String): Entry? =
+        libs[pkg]?.takeIf { pkg == PLUS }?.let { match(it, path, title, byName = false) }
 
     /**
      * [game]'s row: in the Peanuts app that has built it, else in the one that can build it, else any. A row is found
      * by the game's file, else by the folder Peanuts imported it into (its `.nup` sits in a folder named after the
-     * dump, beside it: `switch/<Name>.nsp` becomes `switch/<Name>/<Name>.nup`), else by its name.
+     * dump, beside it: `switch/<Name>.nsp` becomes `switch/<Name>/<Name>.nup`), else by its name. A game kept unpacked
+     * is listed by its folder (or a folder in it, as base/).
      */
     fun of(game: Game): Entry? = appFor(game)?.let { of(game, it) }
 
-    /** The Peanuts app [game] belongs to: the fullest one it is ready in, else the fullest one that can build it. */
-    fun appFor(game: Game): String? {
-        val rows = PACKAGES.mapNotNull { p -> of(game, p)?.let { p to it } }
-        return rows.lastOrNull { it.second.state == "ready" }?.first
-            ?: rows.lastOrNull { it.second.state == "build" || it.second.state == "building" }?.first
+    /**
+     * The Peanuts app [game] belongs to: the one that has built it (the official app first when both have: it is the
+     * one kept up to date), else the one that can build it, else any that lists it. A game only one app has built
+     * never goes to the other. Saves follow between the two (SaveSync).
+     */
+    fun appFor(game: Game): String? =
+        if (game.platform.id == GameFinder.SWITCH2) PLUS.takeIf { of(game, it) != null }
+        else appFor(libraries, game.file.path, game.title, if (game.nup) titleId(game) else null)
+
+    /**
+     * [packed] is the title ID of a game kept only as a Peanuts package (.nup): with no row for it, a Switch 2 game
+     * (04…) goes to the custom build ([PLUS]), the only one that plays them, and any other to the official app.
+     */
+    internal fun appFor(libs: Map<String, Map<String, Entry>>, path: String, title: String, packed: String? = null): String? {
+        val rows = PACKAGES.mapNotNull { p -> libs[p]?.let { match(it, path, title) }?.let { p to it } }
+        if (NupFiles.switch2(packed ?: rows.firstOrNull()?.second?.titleId)) return PLUS
+        return rows.firstOrNull { it.second.state == "ready" }?.first
+            ?: rows.firstOrNull { it.second.state in BUILDING }?.first
             ?: rows.firstOrNull()?.first
+            ?: packed?.let { PKG }
     }
 
-    internal fun match(lib: Map<String, Entry>, path: String, title: String): Entry? {
+    /**
+     * The title ID Peanuts knows [game] by in [pkg]: its row's, else for a game kept as a package the one its build
+     * folder gave, else its header's.
+     */
+    fun titleId(game: Game, pkg: String): String? = of(game, pkg)?.titleId?.takeIf { it.isNotEmpty() }
+        ?: if (game.nup) titleId(game) else NupFiles.idInName(game.file.name)
+
+    /**
+     * Whether Peanuts app [pkg] plays [game] as it is: it has built it, keeps it as its own package, or it is a
+     * Switch 2 game in the custom build (nothing else plays those). Otherwise it needs preparing in Peanuts first, or
+     * Tandem can't tell (no Shizuku, so Peanuts' library unread).
+     */
+    fun plays(game: Game, pkg: String): Boolean =
+        of(game, pkg)?.state == "ready" || (game.nup && game.platform.id == "switch") || (pkg == PLUS && NupFiles.isSwitch2(game))
+
+    private fun titleId(game: Game): String? = game.titleId ?: NupFiles.titleId(game.file)
+
+    private val BUILDING = setOf("build", "building", "queued")
+
+    internal fun match(lib: Map<String, Entry>, path: String, title: String, byName: Boolean = true): Entry? {
         lib[path]?.let { return it }
-        val dir = path.substringBeforeLast('/')
-        val stem = path.substringAfterLast('/').substringBeforeLast('.')
-        lib.entries.firstOrNull { (p, _) -> p.substringBeforeLast('/') == "$dir/$stem" }?.let { return it.value }
+        val at = plain(path)
+        lib.entries.firstOrNull { plain(it.key) == at }?.let { return it.value }
+        // An unpacked game's folder: Peanuts lists the dump folder, or a folder in it.
+        lib.entries.firstOrNull { plain(it.key).startsWith("$at/") }?.let { return it.value }
+        val dir = at.substringBeforeLast('/')
+        val stem = at.substringAfterLast('/').substringBeforeLast('.')
+        lib.entries.firstOrNull { (p, _) -> plain(p).substringBeforeLast('/') == "$dir/$stem" }?.let { return it.value }
+        if (!byName) return null
         val name = simple(title)
         return lib.values.firstOrNull { simple(it.name) == name }
     }
+
+    /** One spelling of a path on shared storage: /sdcard/ROMs and /storage/emulated/0/ROMs are the same folder. */
+    private fun plain(path: String): String {
+        val p = path.trimEnd('/')
+        for (alias in SHARED_ALIASES) if (p == alias || p.startsWith("$alias/")) return SHARED + p.removePrefix(alias)
+        return p
+    }
+
+    private const val SHARED = "/storage/emulated/0"
+    private val SHARED_ALIASES = listOf("/sdcard", "/storage/self/primary", "/mnt/sdcard")
 
     /** "Fire Emblem: Three Houses" and "Fire Emblem Three Houses" are the same game. */
     private fun simple(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
@@ -95,13 +153,14 @@ object PeanutsNative {
 
     /**
      * The player for [game] when Peanuts should have it: a built game nobody chose another emulator for, or one whose
-     * chosen player is Peanuts. Null leaves the choice to the system's emulators.
+     * [chosen] player is Peanuts. Null leaves the choice to the system's emulators.
      */
-    fun playerFor(game: Game, players: List<LaunchSpec>): LaunchSpec? {
-        if (game.platform.id != "switch") return null
+    fun playerFor(game: Game, players: List<LaunchSpec>, chosen: String? = game.meta.emulator): LaunchSpec? {
+        if (game.platform.id !in GameFinder.NATIVE) return null
         val app = appFor(game) ?: return null
         val peanuts = players.firstOrNull { it.packageName == app } ?: return null
-        val chosen = game.meta.emulator
+        // A game kept only as a package plays nowhere else: in its app even while Tandem hasn't read its library.
+        if (game.nup && game.platform.id == "switch") return peanuts
         return when {
             !ready(game) -> null
             chosen == null || chosen == PLAYER -> peanuts
@@ -131,6 +190,23 @@ object PeanutsNative {
             if (read.isNotEmpty()) libraries = libraries + read
             building = job
         }
+    }
+
+    /**
+     * Reads Peanuts' library now, blocking (off the main thread): a game started in the first seconds after Tandem's
+     * process started (an update, a restart) found the library unread and was told Peanuts wasn't installed.
+     */
+    fun refreshNow() {
+        if (libraries.isNotEmpty() || !Shell.ready()) return
+        val read = HashMap<String, Map<String, Entry>>()
+        for (pkg in PACKAGES.filter { Emulators.installed.isEmpty() || Emulators.isInstalled(it) }) {
+            Shell.run("am", "start", "-n", ctl(pkg), "-e", "cmd", "list")
+            Thread.sleep(1500)
+            Shell.run("cat", libraryFile(pkg))?.let(::parseLibrary)?.takeIf { it.isNotEmpty() }?.let { read[pkg] = it }
+        }
+        readAt = android.os.SystemClock.elapsedRealtime()
+        // The caller reads it at once (Compose's state may be written from any thread).
+        if (read.isNotEmpty()) libraries = libraries + read
     }
 
     /** Starts building [game] in Peanuts (5 to 40 minutes on the Thor); it shows its progress in its own app. */
