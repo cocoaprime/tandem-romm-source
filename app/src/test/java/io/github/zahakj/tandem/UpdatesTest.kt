@@ -103,6 +103,48 @@ class UpdatesTest {
         assertEquals("0.9.3", Releases.latest("[$preview,$stable]", "0.9.3-preview.1")!!.version)
     }
 
+    @Test fun updaterAlwaysUsesTheInstalledBuildVersion() {
+        // Run with the legacy -PupdateFrom=cocoaprime/tandem-romm-source to reproduce the published build bug.
+        assertEquals(BuildConfig.VERSION_NAME, Updates.current)
+    }
+
+    @Test fun compatibilityPreviewDoesNotOfferOlderOrAlreadyInstalledReleases() {
+        val older = release("romm-0.9.3-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        val olderStable = release("romm-0.9.3", apk = "Tandem-RoMM.apk")
+        val installed = release("romm-0.9.4-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        assertNull(Releases.latest("[$older,$olderStable,$installed]", "0.9.4-preview.1"))
+        assertNull(Releases.latest("[$installed,$olderStable,$older]", "0.9.4-preview.1"))
+        val next = release("romm-0.9.4-preview.2", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        assertEquals("0.9.4-preview.2", Releases.latest("[$next,$older,$installed]", "0.9.4-preview.1")!!.version)
+        assertNull(Releases.latest("[$next,$older,$installed]", "0.9.4-preview.2"))
+        val stable = release("romm-0.9.4", apk = "Tandem-RoMM.apk")
+        assertEquals("0.9.4", Releases.latest("[$older,$stable,$next]", "0.9.4-preview.2")!!.version)
+    }
+
+    @Test fun cachedUpdateOfferIsDiscardedAfterUpdatingPastIt() {
+        fun cached(version: String) = Release(version, "", "Tandem-RoMM_Preview.apk", "", "")
+        assertNull(Releases.newerThanInstalled(null, "0.9.4-preview.1"))
+        assertNull(Releases.newerThanInstalled(cached("0.9.3-preview.1"), "0.9.4-preview.1"))
+        assertNull(Releases.newerThanInstalled(cached("0.9.4-preview.1"), "0.9.4-preview.1"))
+        val next = cached("0.9.4-preview.2")
+        assertEquals(next, Releases.newerThanInstalled(next, "0.9.4-preview.1"))
+        assertNull(Releases.newerThanInstalled(next, "0.9.4-preview.2"))
+    }
+
+    @Test fun stable094UpdatesCompatibilityPreviewsWithoutOfferingOlderReleases() {
+        val stable = release("romm-0.9.4", apk = "Tandem-RoMM.apk")
+        val previews = (1..3).map { release("romm-0.9.4-preview.$it", pre = true, apk = "Tandem-RoMM_Preview.apk") }
+        val older = release("romm-0.9.3-preview.1", pre = true, apk = "Tandem-RoMM_Preview.apk")
+        val feed = (previews + stable + older).joinToString(",", "[", "]")
+        for (installed in listOf("0.9.1", "0.9.2", "0.9.3-preview.1") + (1..3).map { "0.9.4-preview.$it" }) {
+            val next = Releases.latest(feed, installed)!!
+            assertEquals("0.9.4", next.version)
+            assertEquals("Tandem-RoMM.apk", next.apkName)
+        }
+        assertNull(Releases.latest(feed, "0.9.4"))
+        assertNull(Releases.latest(feed, "0.9.5-preview.1"))
+    }
+
     @Test fun selectsNewestPreviewByVersionFromTheReleaseList() {
         val first = release("romm-0.6.0-preview.9", pre = true, apk = "Tandem-RoMM_Preview.apk")
         val second = release("romm-0.6.0-preview.10", pre = true, apk = "Tandem-RoMM_Preview.apk")

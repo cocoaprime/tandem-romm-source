@@ -141,8 +141,12 @@ object Releases {
     fun latest(text: String, installed: String): Release? = json.decodeFromString<List<GhRelease>>(text)
         .asSequence()
         .mapNotNull(::release)
-        .filter { compare(it.version, installed) > 0 }
+        .mapNotNull { newerThanInstalled(it, installed) }
         .maxWithOrNull { a, b -> compare(a.version, b.version) }
+
+    /** Also used when restoring cached results after an app update, before showing or installing an offer. */
+    fun newerThanInstalled(release: Release?, installed: String): Release? =
+        release?.takeIf { compare(it.version, installed) > 0 }
 
     private fun release(r: GhRelease): Release? {
         if (r.draft) return null
@@ -263,8 +267,8 @@ object Updates {
 
     private var loaded = false
 
-    /** The version updates are measured from: this build's, or the one it was built to pretend to be (-PupdateFrom). */
-    val current: String get() = BuildConfig.UPDATE_FROM.ifEmpty { BuildConfig.VERSION_NAME }
+    /** Always compare with the installed build. Build parameters must never make a release offer a downgrade. */
+    val current: String get() = BuildConfig.VERSION_NAME
 
     /**
      * The updater exists in this build and the user leaves automatic checks on: the daily check, its toast and the
@@ -285,9 +289,10 @@ object Updates {
         loaded = true
         val p = prefs(ctx)
         checkedAt = p.getLong(CHECKED, 0L)
-        val kept = p.getString(FOUND, null)?.let { runCatching { Store.json.decodeFromString<Release>(it) }.getOrNull() }
-        if (kept != null && Releases.compare(kept.version, current) > 0) found = kept
-        else {
+        val kept = Releases.newerThanInstalled(
+            p.getString(FOUND, null)?.let { runCatching { Store.json.decodeFromString<Release>(it) }.getOrNull() }, current)
+        found = kept
+        if (kept == null) {
             p.edit().remove(FOUND).apply()
             // An APK left from an update that is now installed, and its preview's screenshots.
             val left = File(ctx.cacheDir, "updates")

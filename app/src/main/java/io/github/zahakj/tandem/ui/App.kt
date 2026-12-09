@@ -188,6 +188,7 @@ object Nav {
         val r = stack.removeLastOrNull() ?: return false
         // Back to the Settings tiles from a page (maybe one reached with L1 / R1): that page's tile is highlighted.
         if (r == Route.Settings) SettingsCategories.idOf(route)?.let { FocusMemory.remember(r.key, "cat:" + (SettingsCategories.parentOf(it) ?: it)) }
+        if (IconGrid.openFolder == null && rememberHomeSystemReturn(route, r, Store.settings.look.homeLayout)) focusTick++
         setRoute(r, 0)
         return true
     }

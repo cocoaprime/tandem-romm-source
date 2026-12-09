@@ -113,8 +113,13 @@ object FolderPopup {
 
     /** B or the back button: the folder it was opened from, or closed. */
     fun back() {
+        val leaving = route
         route = parents.removeLastOrNull()
-        if (route == null) Nav.focusTick++
+        if (route == null) {
+            // A system popup may contain RoMM games without a local Game/PlatformLibrary selection.
+            if (IconGrid.openFolder == null) rememberHomeSystemReturn(leaving, Nav.route, Store.settings.look.homeLayout)
+            Nav.focusTick++
+        }
     }
 
     fun close() {

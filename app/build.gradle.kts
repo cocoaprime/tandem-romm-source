@@ -57,7 +57,6 @@ if (buildPadLink == null) logger.warn("No NDK found: building without the contro
 
 // GitHub release builds can check for updates and offer opt-in automatic installation (Updates.kt).
 // The updater is off unless explicitly enabled with -PselfUpdate=true for a public distribution repository.
-val updateFrom = providers.gradleProperty("updateFrom").orNull?.trim().orEmpty()
 val selfUpdate = providers.gradleProperty("selfUpdate").orNull?.trim()?.lowercase() == "true"
 
 android {
@@ -69,11 +68,10 @@ android {
         applicationId = "io.github.zahakj.tandem"
         minSdk = 30
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.9.4-preview.1"
+        versionCode = 26
+        versionName = "0.9.4"
         buildConfigField("long", "DISCORD_APP_ID", "${if (withDiscord) discordAppId else "0"}L")
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
-        buildConfigField("String", "UPDATE_FROM", "\"$updateFrom\"")
         manifestPlaceholders["selfUpdate"] = selfUpdate.toString()
         manifestPlaceholders["appLabel"] = "@string/app_name"
         if (withDiscord) {
