@@ -1,0 +1,42 @@
+{
+  "id": 9,
+  "platform_id": 4,
+  "fs_name": "Fixture.gba",
+  "fs_size_bytes": 64,
+  "name": null,
+  "summary": null,
+  "metadatum": {
+    "genres": [
+      "Puzzle"
+    ],
+    "developers": [],
+    "publishers": [],
+    "player_count": null,
+    "first_release_date": 946684800000
+  },
+  "path_cover_small": "/assets/romm/resources/roms/4/9/cover/small.png?t=synthetic",
+  "path_cover_large": null,
+  "has_file_on_disk": true,
+  "has_simple_single_file": true,
+  "full_path": "roms/gba/Fixture.gba",
+  "files": [
+    {
+      "id": 31,
+      "rom_id": 9,
+      "file_name": "Fixture.gba",
+      "file_size_bytes": 64,
+      "is_top_level": true,
+      "full_path": "roms/gba/Fixture.gba",
+      "sha1_hash": null,
+      "md5_hash": null,
+      "crc_hash": null,
+      "missing_from_fs": false
+    }
+  ],
+  "igdb_metadata": null,
+  "version": null,
+  "revision": null,
+  "future_field": {
+    "ignored": true
+  }
+}

@@ -59,12 +59,17 @@ class RommHttpStreamTransport(
             connection.setRequestProperty("Accept-Encoding", "identity")
             control.check()
             policy.check()
-            when (connection.responseCode) {
+            val status = connection.responseCode
+            RommDiagnostics.record(RommDiagnosticEvent(RommEndpoint.Content, status,
+                RommDiagnostics.contentType(connection.contentType)))
+            when (status) {
                 200 -> Unit
                 401 -> throw RommBrowseFailure(RommProblem.Authentication)
                 403 -> throw RommBrowseFailure(RommProblem.LibraryPermission)
                 in 300..399 -> throw RommBrowseFailure(RommProblem.Redirect)
-                404 -> throw RommBrowseFailure(RommProblem.Contract)
+                404 -> throw RommBrowseFailure(RommProblem.Missing)
+                422 -> throw RommBrowseFailure(RommProblem.Request)
+                429 -> throw RommBrowseFailure(RommProblem.RateLimit)
                 else -> throw RommBrowseFailure(RommProblem.Server)
             }
             val encoding = connection.getHeaderField("Content-Encoding")

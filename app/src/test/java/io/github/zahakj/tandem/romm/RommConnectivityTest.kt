@@ -20,7 +20,7 @@ import javax.net.ssl.*
 
 /** Real loopback sockets and synthetic RoMM 5.4.1 responses; no device or production server access. */
 @RunWith(Parameterized::class)
-class RommConnectivityTest(private val scheme: String) {
+class RommConnectivityTest(private val scheme: String, private val version: String) {
     @get:Rule val temp = TemporaryFolder()
     private lateinit var server: RommTestServer
     private lateinit var config: RommConfig
@@ -31,12 +31,13 @@ class RommConnectivityTest(private val scheme: String) {
     private val bytes = ByteArray(131_072) { it.toByte() }
     private val cue = "FILE \"Tracks/Track.bin\" BINARY\n  TRACK 01 MODE2/2352\n".toByteArray()
     private val basePath = "/proxy/romm"
+    private val token = if (version == "5.5.2") "rmm_" + "a".repeat(64) else "synthetic-token"
 
     private fun sha1(data: ByteArray) = MessageDigest.getInstance("SHA-1").digest(data).joinToString("") { "%02x".format(it) }
-    private fun game(id: Int = 9): String = if (id == 9) """{"id":9,"platform_id":4,"fs_name":"Fixture.gba","fs_size_bytes":${bytes.size},"name":"Synthetic game","summary":"Fixture metadata","metadatum":{"genres":["Puzzle"]},"path_cover_small":"/assets/romm/resources/roms/4/9/cover/small.png","files":[{"id":31,"rom_id":9,"file_name":"Fixture.gba","file_size_bytes":${bytes.size},"is_top_level":true,"sha1_hash":"${sha1(bytes)}"}]}"""
+    private fun game(id: Int = 9): String = if (id == 9) """{"id":9,"platform_id":4,"fs_name":"Fixture.gba","fs_size_bytes":${bytes.size},"name":"Synthetic game","summary":"Fixture metadata","metadatum":{"genres":["Puzzle"],"player_count":${if (version == "5.5.2") "null" else "\"1\""},"first_release_date":946684800000},"path_cover_small":"/assets/romm/resources/roms/4/9/cover/small.png","files":[{"id":31,"rom_id":9,"file_name":"Fixture.gba","file_size_bytes":${bytes.size},"is_top_level":true,"sha1_hash":"${sha1(bytes)}"}]}"""
         else """{"id":10,"platform_id":4,"fs_name":"Bundle","fs_size_bytes":${bytes.size + cue.size},"has_simple_single_file":false,"full_path":"roms/fixture/Bundle","files":[{"id":32,"rom_id":10,"file_name":"Game.cue","file_size_bytes":${cue.size},"is_top_level":true,"full_path":"roms/fixture/Bundle/Game.cue","sha1_hash":"${sha1(cue)}"},{"id":33,"rom_id":10,"file_name":"Track.bin","file_size_bytes":${bytes.size},"is_top_level":false,"full_path":"roms/fixture/Bundle/Tracks/Track.bin","sha1_hash":"${sha1(bytes)}"}]}"""
 
-    private val spec = """{"info":{"version":"5.4.1"},"paths":{"/api/platforms":{"get":{}},"/api/roms":{"get":{"parameters":[{"name":"platform_ids","in":"query"},{"name":"search_term","in":"query"},{"name":"limit","in":"query"},{"name":"offset","in":"query"}]}},"/api/roms/{id}":{"get":{}},"/api/roms/{id}/content/{file_name}":{"get":{"parameters":[{"name":"file_ids","in":"query"}]}}}}"""
+    private val spec = """{"info":{"version":"$version"},"paths":{"/api/platforms":{"get":{}},"/api/roms":{"get":{"parameters":[{"name":"platform_ids","in":"query"},{"name":"search_term","in":"query"},{"name":"limit","in":"query"},{"name":"offset","in":"query"}]}},"/api/roms/{id}":{"get":{}},"/api/roms/{id}/content/{file_name}":{"get":{"parameters":[{"name":"file_ids","in":"query"}]}}}}"""
 
     @Before fun start() {
         server = RommTestServer(if (scheme == "https") serverTls else null) { request ->
@@ -46,7 +47,7 @@ class RommConnectivityTest(private val scheme: String) {
             val redirect = redirects[path]
             when {
                 redirect != null -> RommTestServer.Reply(status = 302, location = redirect)
-                !path.endsWith("/openapi.json") && auth != "Bearer synthetic-token" -> RommTestServer.Reply(status = 401)
+                !path.endsWith("/openapi.json") && auth != "Bearer $token" -> RommTestServer.Reply(status = 401)
                 else -> {
                     val body = when (path) {
                         "$basePath/openapi.json" -> spec.toByteArray()
@@ -65,7 +66,7 @@ class RommConnectivityTest(private val scheme: String) {
                 }
             }
         }
-        config = RommConfig("$scheme://127.0.0.1:${server.port}$basePath", "synthetic-token", true)
+        config = RommConfig("$scheme://127.0.0.1:${server.port}$basePath", token, true)
         if (scheme == "http") config = config.withHttpApproval(true)
         access.update(config)
     }
@@ -86,7 +87,7 @@ class RommConnectivityTest(private val scheme: String) {
 
     @Test fun probeBrowseMetadataArtworkAndAuthenticationUseConfiguredProtocolPortAndSubpath() {
         val policy = policy()
-        assertEquals(RommResult.Connected(1), RommClient(transport(policy), policy::check).test(config))
+        assertEquals(RommResult.Connected(1, version, 1), RommClient(transport(policy), policy::check).test(config))
         val api = api()
         assertEquals(4L, api.platforms().single().id)
         val game = api.games(4, "A & B").items.single()
@@ -98,7 +99,7 @@ class RommConnectivityTest(private val scheme: String) {
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), transport(policy).bytes(art, config.token, 100).bytes)
         assertTrue(requests.any { it.first.contains("search_term=A+%26+B") })
         assertTrue(requests.filter { it.first.endsWith("openapi.json") }.all { it.second == null })
-        assertTrue(requests.filterNot { it.first.endsWith("openapi.json") }.all { it.second == "Bearer synthetic-token" })
+        assertTrue(requests.filterNot { it.first.endsWith("openapi.json") }.all { it.second == "Bearer $token" })
         assertTrue(requests.all { it.first.startsWith("$basePath/") })
     }
 
@@ -198,7 +199,7 @@ class RommConnectivityTest(private val scheme: String) {
             redirects["$basePath/api/platforms"] = location
             assertEquals(RommResult.Failed(RommProblem.Redirect), RommClient(transport(policy), policy::check).test(config))
             assertEquals(3, requests.size)
-            assertEquals("Bearer synthetic-token", requests.last().second)
+            assertEquals("Bearer $token", requests.last().second)
             redirects.clear()
         }
     }
@@ -230,7 +231,8 @@ class RommConnectivityTest(private val scheme: String) {
     }
 
     companion object {
-        @JvmStatic @Parameterized.Parameters(name = "{0}") fun schemes() = listOf(arrayOf("http"), arrayOf("https"))
+        @JvmStatic @Parameterized.Parameters(name = "{0}-{1}") fun schemes() =
+            listOf("http", "https").flatMap { scheme -> listOf("5.4.1", "5.5.2").map { arrayOf(scheme, it) } }
         private lateinit var keys: File
         private lateinit var serverTls: SSLContext
         private lateinit var clientTls: SSLContext
